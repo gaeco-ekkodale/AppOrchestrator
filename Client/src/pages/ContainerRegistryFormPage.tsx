@@ -94,7 +94,7 @@ function ContainerRegistryFormPage() {
     () => {
       setTestResult({
         success: false,
-        message: "Verbindungstest fehlgeschlagen.",
+        message: "The connection test failed.",
       });
     },
   );
@@ -119,20 +119,24 @@ function ContainerRegistryFormPage() {
         startIcon={<ArrowBackIcon />}
         sx={{mb: 2}}
       >
-        Zurück zur Übersicht
+        Back to the overview
       </Button>
 
       <Paper sx={{px: 3, py: 2, mb: 3, borderRadius: 2}}>
         <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
           <DnsIcon color="primary" />
           <Box>
-            <Typography variant="h5" fontWeight="bold">
-              {isEditMode ? "Container-Registry bearbeiten" : "Container-Registry hinzufügen"}
+            <Typography variant="h5" sx={{
+              fontWeight: "bold"
+            }}>
+              {isEditMode ? "Edit container registry" : "Add container registry"}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {isEditMode
-                ? "Credentials erneut eingeben, um docker login zu erneuern"
-                : "Credentials werden nicht gespeichert — nur docker login wird ausgeführt"}
+                ? "Re-enter the credentials to renew the docker login"
+                : "The credentials are not stored — only docker login is run"}
             </Typography>
           </Box>
         </Box>
@@ -140,8 +144,10 @@ function ContainerRegistryFormPage() {
 
       <Card sx={{borderRadius: 2}}>
         <CardContent sx={{p: 3}}>
-          <Typography variant="h6" fontWeight="bold" gutterBottom>
-            Registry-Details
+          <Typography variant="h6" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
+            Registry details
           </Typography>
           <Divider sx={{mb: 3}} />
 
@@ -152,11 +158,11 @@ function ContainerRegistryFormPage() {
               onChange={(e) => setName(e.target.value)}
               fullWidth
               required
-              helperText={"Anzeigename, z.B. \u201eAzure ACR Produktion\u201c"}
+              helperText={"Display name, e.g. \u201cAzure ACR production\u201d"}
             />
 
             <TextField
-              label="Server-Adresse"
+              label="Server address"
               value={serverAddress}
               onChange={(e) => {
                 setServerAddress(e.target.value);
@@ -165,11 +171,11 @@ function ContainerRegistryFormPage() {
               fullWidth
               required
               placeholder="myregistry.azurecr.io"
-              helperText="Hostname der Registry ohne https://"
+              helperText="The registry's hostname, without https://"
             />
 
             <TextField
-              label="Benutzername / Client-ID"
+              label="Username / client ID"
               value={username}
               onChange={(e) => {
                 setUsername(e.target.value);
@@ -179,13 +185,13 @@ function ContainerRegistryFormPage() {
               required
               helperText={
                 isEditMode
-                  ? "Erneut eingeben (wird nicht gespeichert)"
-                  : "z.B. Service-Principal App-ID"
+                  ? "Enter it again (it is not stored)"
+                  : "e.g. the app ID of a service principal"
               }
             />
 
             <TextField
-              label="Passwort / PAT / Secret"
+              label="Password / PAT / secret"
               value={password}
               type={showPassword ? "text" : "password"}
               onChange={(e) => {
@@ -196,8 +202,8 @@ function ContainerRegistryFormPage() {
               required
               helperText={
                 isEditMode
-                  ? "Erneut eingeben (wird nicht gespeichert)"
-                  : "Passwort, Personal Access Token oder Client-Secret"
+                  ? "Enter it again (it is not stored)"
+                  : "Password, personal access token or client secret"
               }
               slotProps={{
                 input: {
@@ -207,7 +213,7 @@ function ContainerRegistryFormPage() {
                         size="small"
                         onClick={() => setShowPassword((s) => !s)}
                         edge="end"
-                        aria-label={showPassword ? "Passwort ausblenden" : "Passwort anzeigen"}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                       >
                         {showPassword ? (
                           <VisibilityOffIcon fontSize="small" />
@@ -256,12 +262,12 @@ function ContainerRegistryFormPage() {
                 testMutation.isPending ? <CircularProgress size={16} color="inherit" /> : undefined
               }
             >
-              Verbindung testen
+              Test connection
             </Button>
 
             <Box sx={{display: "flex", gap: 2}}>
               <Button component={Link} to={createRoute("/container-registries")} variant="outlined">
-                Abbrechen
+                Cancel
               </Button>
               <Button
                 variant="contained"
@@ -271,7 +277,7 @@ function ContainerRegistryFormPage() {
                 onClick={handleSubmit}
                 disabled={!isValid || isPending}
               >
-                {isEditMode ? "Speichern" : "Hinzufügen"}
+                {isEditMode ? "Save" : "Add"}
               </Button>
             </Box>
           </Box>

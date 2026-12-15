@@ -134,11 +134,11 @@ export function AppPickerPanel({
       {/* Left: App Search & Selection */}
       <Box sx={{ flex: 1 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          Apps hinzufügen
+          Add apps
         </Typography>
 
         <TextField
-          placeholder="Suche nach App-Namen oder PackageId..."
+          placeholder="Search by app name or package ID..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           fullWidth
@@ -159,8 +159,10 @@ export function AppPickerPanel({
           <Card variant="outlined">
             <CardContent sx={{ p: 1, "&:last-child": { pb: 1 } }}>
               {filteredApps.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  Keine Apps gefunden
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
+                  No apps found
                 </Typography>
               ) : (
                 <List dense>
@@ -172,7 +174,7 @@ export function AppPickerPanel({
                           size="small"
                           onClick={() => handleAddApp(app)}
                         >
-                          Hinzufügen
+                          Add
                         </Button>
                       }
                     >
@@ -182,9 +184,10 @@ export function AppPickerPanel({
                       <ListItemText
                         primary={app.name}
                         secondary={app.packageId}
-                        primaryTypographyProps={{ variant: "body2" }}
-                        secondaryTypographyProps={{ variant: "caption" }}
-                      />
+                        slotProps={{
+                          primary: { variant: "body2" },
+                          secondary: { variant: "caption" }
+                        }} />
                     </ListItem>
                   ))}
                 </List>
@@ -198,7 +201,7 @@ export function AppPickerPanel({
       <Box sx={{ flex: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
           <Typography variant="h6">
-            Apps im Projekt ({apps.length})
+            Apps in this project ({apps.length})
           </Typography>
           <Box sx={{ ml: "auto", display: "flex", gap: 1 }}>
             <Button
@@ -217,8 +220,10 @@ export function AppPickerPanel({
 
         {apps.length === 0 ? (
           <Paper sx={{ p: 2, textAlign: "center", bgcolor: "action.hover" }}>
-            <Typography variant="body2" color="text.secondary">
-              Noch keine Apps ausgewählt
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              No apps picked yet
             </Typography>
           </Paper>
         ) : (

@@ -12,6 +12,7 @@ import {useMemo} from "react";
 import {useQueries} from "@tanstack/react-query";
 import {StackSource, type StackDTO, type AppRegistryDTO} from "@/api/orchestrator";
 import {versionsQueryOptions} from "@/features/registryClient/queries";
+import {compareVersions, newestAllowedVersion} from "@/utils/versions";
 
 interface Network {
   name?: string | null;
@@ -20,8 +21,7 @@ interface Network {
 
 /**
  * Returns a map of dockerProjectName → newest eligible version, for every stack
- * that has a newer version available.
- * Uses the same version endpoint and allowedSuffixes logic as StackInfoSection.
+ * that has a newer version available. Same rules as StackInfoSection.
  */
 export function useUpdateAvailableStackIds(
   stacks: StackDTO[],
@@ -68,19 +68,9 @@ export function useUpdateAvailableStackIds(
       const suffixes = network?.allowedVersionSuffixes ?? [];
       const all = versionsMap.get(`${stack.appRegistryId}:${stack.packageId}`) ?? [];
 
-      // Same filter as StackInfoSection: narrow to eligible versions, then pick newest.
-      const eligible =
-        suffixes.length === 0
-          ? all
-          : all.filter((v) => {
-              const dash = v.version.indexOf("-");
-              const preRelease = dash >= 0 ? v.version.slice(dash + 1).toLowerCase() : "";
-              return suffixes.some((s) => (s === "" ? dash < 0 : preRelease === s.toLowerCase()));
-            });
-
-      const latest = eligible[0]?.version;
+      const latest = newestAllowedVersion(all.map((v) => v.version), suffixes);
       if (!latest || !stack.packageVersion) return;
-      if (latest === stack.packageVersion) return;
+      if (compareVersions(latest, stack.packageVersion) <= 0) return;
       updates.set(stack.dockerProjectName, latest);
     });
     return updates;

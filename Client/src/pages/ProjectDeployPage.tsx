@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -11,6 +11,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
+  Alert,
   Container,
   Box,
   Button,
@@ -34,7 +35,7 @@ import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import { useNetworks } from "@/features/networks/hooks/useNetworks";
 import { useRegistries } from "@/features/appRegistries/hooks/useRegistries";
 import { useStacks } from "@/features/stacks/hooks/useStacks";
-import { getSharedVariablesForNetwork } from "@/features/networks/sharedVariables";
+import { getSharedVariablesForNetwork, providedSharedNames } from "@/features/networks/sharedVariables";
 import {
   ProjectSecretsForm,
   ProjectDeployProgress,
@@ -49,12 +50,18 @@ import {
 import { useProjectDeploy, type ProjectAppConfig } from "@/features/projectDeploy/hooks/useProjectDeploy";
 import { useProjectBasket } from "@/features/projectDeploy/context/ProjectBasketContext";
 import { useMergedEnvSchemas } from "@/features/projectDeploy/hooks/useMergedEnvSchemas";
-import { buildCompleteEnvConfig } from "@/features/projectDeploy/utils/envAggregation";
+import {
+  aggregateEnvSchemas,
+  areAggregatedValuesValid,
+} from "@/features/projectDeploy/utils/envAggregation";
+import { omitEmpty } from "@/features/stacks/envConfig";
 import type { DeploymentStep, ProjectApp } from "@/features/projectDeploy/types";
 import { createRoute } from "@/utils/routing";
 import { useToast } from "@/features/shared/contexts/ToastContext";
 
 type WizardStep = "organize" | "config" | "deploy";
+
+const PROJECT_NAME = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
 interface LocationState {
   blueprint?: Blueprint;
@@ -72,6 +79,7 @@ function ProjectDeployPage() {
 
   const [wizardStep, setWizardStep] = useState<WizardStep>("organize");
   const [networkName, setNetworkName] = useState("");
+  const [projectName, setProjectName] = useState("");
   const [steps, setSteps] = useState<DeploymentStep[]>([]);
   const [secretValues, setSecretValues] = useState<Record<string, string>>({});
   const [blueprintDialogOpen, setBlueprintDialogOpen] = useState(false);
@@ -79,7 +87,7 @@ function ProjectDeployPage() {
 
   const initialized = useRef(false);
 
-  // Initialize from blueprint (Projekt-Tab import) or from basket
+  // Initialize from blueprint (project tab import) or from basket
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
@@ -90,7 +98,7 @@ function ProjectDeployPage() {
       const bp = state.blueprint;
       const errors = validateBlueprintStructure(bp);
       if (errors.length > 0) {
-        showToast(`Blueprint-Fehler: ${errors.join(", ")}`, "error");
+        showToast(`Blueprint error: ${errors.join(", ")}`, "error");
         navigate(createRoute("/store"), { replace: true });
         return;
       }
@@ -115,6 +123,7 @@ function ProjectDeployPage() {
 
       setSteps(parsedSteps);
       if (bp.project.network) setNetworkName(bp.project.network);
+      setProjectName(bp.project.name ?? "");
       setWizardStep("config");
     } else {
       setSteps([{ id: crypto.randomUUID(), apps: [...basket.apps] }]);
@@ -128,13 +137,17 @@ function ProjectDeployPage() {
   const allApps = steps.flatMap((s) => s.apps);
 
   // Load schemas for all apps so we can include defaults in envConfig on deploy
-  const { schemas } = useMergedEnvSchemas(
+  const {
+    schemas,
+    isLoading: schemasLoading,
+    failedPackageIds,
+  } = useMergedEnvSchemas(
     allApps.map((a) => ({ registryId: a.registryId, packageId: a.packageId, version: a.version })),
   );
 
   const selectedNetwork = networks.find((n) => n.name === networkName);
   const sharedVars = getSharedVariablesForNetwork(selectedNetwork);
-  const sharedVarKeys = new Set(sharedVars.map((v) => v.key));
+  const sharedVarKeys = providedSharedNames(sharedVars);
 
   // Compute which packageIds are already deployed in the selected network
   const deployedPackageIds = new Set(
@@ -145,7 +158,7 @@ function ProjectDeployPage() {
 
   const handleExportBlueprint = () => {
     const yamlContent = exportBlueprint(
-      networkName || "blueprint",
+      projectName || "blueprint",
       networkName || undefined,
       steps.map((step) => ({
         apps: step.apps.map((a) => ({
@@ -163,49 +176,58 @@ function ProjectDeployPage() {
   const handleDeploy = async () => {
     setWizardStep("deploy");
 
-    // Convert shared vars array to Record for buildCompleteEnvConfig
-    const sharedVarsRecord: Record<string, string> = {};
-    sharedVars.forEach((v) => {
-      sharedVarsRecord[v.key] = v.value;
-    });
-
-    // Build complete per-app env config: schema defaults + shared vars + user-filled secrets.
-    const perAppEnvConfig = buildCompleteEnvConfig(schemas, secretValues, sharedVarsRecord);
-
+    // Defaults and shared variables are applied by the server; the page hands over only what
+    // was typed in, split by the schema into values for the blueprint and secrets for the run.
     const stepConfigs: ProjectAppConfig[][] = steps.map((step) =>
-      step.apps.map((app): ProjectAppConfig => ({
-        id: app.id,
-        registryId: app.registryId,
-        packageId: app.packageId,
-        version: app.version,
-        stackName: app.stackName,
-        // Use per-app config (includes schema defaults); fall back to secretValues if schema not loaded yet
-        envConfig: perAppEnvConfig[app.packageId] ?? { ...secretValues },
-      })),
+      step.apps.map((app): ProjectAppConfig => {
+        const env: Record<string, string> = {};
+        const secrets: Record<string, string> = {};
+        const schema = schemas[app.packageId]?.schema;
+
+        if (schema) {
+          for (const field of schema) {
+            const value = secretValues[field.name];
+            if (!value) continue;
+            if (field.secret) secrets[field.name] = value;
+            else env[field.name] = value;
+          }
+        } else {
+          // Without the schema nothing says which value is secret, so none goes into the blueprint.
+          Object.assign(secrets, omitEmpty(secretValues));
+        }
+
+        return {
+          id: app.id,
+          registryUrl: app.registryUrl,
+          packageId: app.packageId,
+          version: app.version,
+          stackName: app.stackName,
+          env,
+          secrets,
+        };
+      }),
     );
 
-    try {
-      await deploy(stepConfigs, networkName, networks);
-      basket.clear();
-    } catch (err) {
-      showToast(
-        `Deployment-Fehler: ${err instanceof Error ? err.message : "Unbekannter Fehler"}`,
-        "error",
-      );
-    }
+    await deploy(projectName, networkName, stepConfigs);
+    basket.clear();
   };
 
-  const canProceedOrganize = allApps.length > 0 && networkName !== "";
-  const canProceedConfig = true; // secrets form validates internally
+  const projectNameValid = PROJECT_NAME.test(projectName);
+  const canProceedOrganize = allApps.length > 0 && networkName !== "" && projectNameValid;
+  // The schemas carry the defaults for every variable the user is not asked about, so
+  // deploying before they are in would write stacks with an almost empty environment.
+  const canProceedConfig =
+    !schemasLoading &&
+    areAggregatedValuesValid(aggregateEnvSchemas(schemas, sharedVarKeys), secretValues);
 
   const stepperIndex = wizardStep === "organize" ? 0 : wizardStep === "config" ? 1 : 2;
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stepper activeStep={stepperIndex} sx={{ mb: 4 }}>
-        <Step><StepLabel>Schritte planen</StepLabel></Step>
-        <Step><StepLabel>Konfigurieren</StepLabel></Step>
-        <Step><StepLabel>Deployen</StepLabel></Step>
+        <Step><StepLabel>Plan the steps</StepLabel></Step>
+        <Step><StepLabel>Configure</StepLabel></Step>
+        <Step><StepLabel>Deploy</StepLabel></Step>
       </Stepper>
 
       <Card sx={{ borderRadius: 2, mb: 3 }}>
@@ -217,13 +239,13 @@ function ProjectDeployPage() {
               {/* Environment selector at top of organize step */}
               <TextField
                 select
-                label="Ziel-Umgebung"
+                label="Target environment"
                 value={networkName}
                 onChange={(e) => setNetworkName(e.target.value)}
                 fullWidth
                 size="small"
                 sx={{ mb: 3 }}
-                helperText="Wähle die Umgebung — bereits deployte Apps werden markiert."
+                helperText="Pick the environment — apps already deployed there are marked."
               >
                 {networks.map((n) => (
                   <MenuItem key={n.name} value={n.name}>
@@ -231,6 +253,17 @@ function ProjectDeployPage() {
                   </MenuItem>
                 ))}
               </TextField>
+
+              <TextField
+                label="Project name"
+                value={projectName}
+                onChange={(e) => setProjectName(e.target.value)}
+                fullWidth
+                size="small"
+                sx={{ mb: 3 }}
+                error={projectName !== "" && !projectNameValid}
+                helperText="Lower-case letters, digits and hyphens. Deploying the same project again updates its stacks."
+              />
 
               <DeploymentStepsBoard
                 steps={steps}
@@ -249,7 +282,7 @@ function ProjectDeployPage() {
                   onClick={() => setWizardStep("config")}
                   disabled={!canProceedOrganize}
                 >
-                  Weiter
+                  Next
                 </Button>
               </Box>
             </Box>
@@ -261,7 +294,7 @@ function ProjectDeployPage() {
               {/* Show chosen environment (read-only) */}
               <TextField
                 select
-                label="Umgebung"
+                label="Environment"
                 value={networkName}
                 onChange={(e) => setNetworkName(e.target.value)}
                 fullWidth
@@ -273,6 +306,19 @@ function ProjectDeployPage() {
                   </MenuItem>
                 ))}
               </TextField>
+
+              {schemasLoading && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                  Loading the apps' configuration ...
+                </Alert>
+              )}
+
+              {failedPackageIds.length > 0 && (
+                <Alert severity="warning" sx={{ mb: 3 }}>
+                  The variable template for {failedPackageIds.join(", ")} could not be loaded.
+                  Their values are sent as secrets; the server checks them before anything is deployed.
+                </Alert>
+              )}
 
               <ProjectSecretsForm
                 apps={allApps.map((a) => ({
@@ -294,7 +340,7 @@ function ProjectDeployPage() {
                   startIcon={<ArrowBackIcon />}
                   onClick={() => setWizardStep("organize")}
                 >
-                  Zurück
+                  Back
                 </Button>
                 <Button
                   variant="contained"
@@ -302,7 +348,7 @@ function ProjectDeployPage() {
                   onClick={handleDeploy}
                   disabled={!canProceedConfig || isDeploying}
                 >
-                  {isDeploying ? <CircularProgress size={24} /> : "Deployen"}
+                  {isDeploying ? <CircularProgress size={24} /> : "Deploy"}
                 </Button>
               </Box>
             </Box>
@@ -326,7 +372,7 @@ function ProjectDeployPage() {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>Blueprint exportieren</DialogTitle>
+        <DialogTitle>Export blueprint</DialogTitle>
         <DialogContent>
           <TextField
             value={blueprintYaml}
@@ -340,14 +386,14 @@ function ProjectDeployPage() {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setBlueprintDialogOpen(false)}>Schließen</Button>
+          <Button onClick={() => setBlueprintDialogOpen(false)}>Close</Button>
           <Button
             variant="contained"
             onClick={() => {
               const element = document.createElement("a");
               const file = new Blob([blueprintYaml], { type: "text/yaml" });
               element.href = URL.createObjectURL(file);
-              element.download = `${networkName || "blueprint"}.yaml`;
+              element.download = `${projectName || "blueprint"}.yaml`;
               document.body.appendChild(element);
               element.click();
               document.body.removeChild(element);

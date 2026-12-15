@@ -8,22 +8,24 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import type { EnvSchemaField } from "@/features/registryClient/registryApiClient";
+import {
+  envFieldError,
+  isEnvFieldMissing,
+  type EnvSchemaField,
+} from "@/features/registryClient/envSchema";
 
+/** A field one or more apps need a value for; rendered from the first app's definition. */
 export interface AggregatedField {
-  name: string;
-  label: string;
-  description: string;
-  type: "text" | "password" | "select" | "boolean";
-  required: boolean;
-  default: string | boolean | undefined;
-  options: string[];
+  field: EnvSchemaField;
+  /** The field as each app declares it; a value has to pass all of them. */
+  definitions: EnvSchemaField[];
   appliesTo: string[]; // list of packageIds that need this field
 }
 
 /**
  * Aggregates env schemas from multiple apps.
- * Deduplicates fields by name; a field appears once if it's required + no default + not in shared vars.
+ * Deduplicates fields by name; a field appears once if it is required and nothing else
+ * provides a value: no default, not generated, not in shared vars.
  * The appliesTo list shows which packages need this field.
  */
 export function aggregateEnvSchemas(
@@ -37,43 +39,44 @@ export function aggregateEnvSchemas(
 
   for (const [, { schema, packageId }] of Object.entries(appSchemas)) {
     for (const field of schema) {
-      // Skip fields that have defaults or are provided by network shared vars
-      if (field.default !== undefined && field.default !== null && field.default !== "") {
-        continue;
-      }
-      if (sharedVarKeys.has(field.name)) {
-        continue;
-      }
-      if (!field.required) {
-        continue;
-      }
+      if (!isEnvFieldMissing(field, "", { shared: sharedVarKeys })) continue;
 
-      // Field is a true "secret" — required, no default, not shared
-      if (fieldsMap.has(field.name)) {
-        // Already seen this field name, just add the packageId to appliesTo
-        const existing = fieldsMap.get(field.name)!;
-        if (!existing.appliesTo.includes(packageId)) {
-          existing.appliesTo.push(packageId);
-        }
+      const existing = fieldsMap.get(field.name);
+      if (existing) {
+        existing.definitions.push(field);
+        if (!existing.appliesTo.includes(packageId)) existing.appliesTo.push(packageId);
       } else {
-        // New field
-        fieldsMap.set(field.name, {
-          name: field.name,
-          label: field.label || field.name,
-          description: field.description || "",
-          type: field.type,
-          required: true,
-          default: undefined,
-          options: field.options || [],
-          appliesTo: [packageId],
-        });
+        fieldsMap.set(field.name, { field, definitions: [field], appliesTo: [packageId] });
       }
     }
   }
 
   return Array.from(fieldsMap.values()).sort((a, b) =>
-    a.name.localeCompare(b.name)
+    a.field.name.localeCompare(b.field.name)
   );
+}
+
+/** The first problem of the value against any app's definition. */
+export function aggregatedFieldError(
+  aggregated: AggregatedField,
+  value: string | undefined,
+): string | undefined {
+  for (const definition of aggregated.definitions) {
+    const error = envFieldError(definition, value);
+    if (error) return error;
+  }
+  return undefined;
+}
+
+/**
+ * True when every value entered passes its checks. Empty fields are left to the server: a
+ * stack the project already has may keep the value it was deployed with.
+ */
+export function areAggregatedValuesValid(
+  fields: AggregatedField[],
+  values: Record<string, string>,
+): boolean {
+  return fields.every((f) => aggregatedFieldError(f, values[f.field.name]) === undefined);
 }
 
 /**

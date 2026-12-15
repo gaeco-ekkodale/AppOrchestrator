@@ -53,12 +53,12 @@ const STATUS_COLOR: Record<DeployStatus["status"], "info" | "success" | "error" 
 };
 
 const STATUS_LABEL: Record<DeployStatus["status"], string> = {
-  waiting: "Warten...",
-  deploying: "Wird deployt...",
-  done: "Erfolgreich",
-  error: "Fehler",
-  "rolling-back": "Wird zurückgerollt...",
-  "rolled-back": "Zurückgerollt",
+  waiting: "Waiting...",
+  deploying: "Deploying...",
+  done: "Done",
+  error: "Failed",
+  "rolling-back": "Rolling back...",
+  "rolled-back": "Rolled back",
 };
 
 export function ProjectDeployProgress({
@@ -93,19 +93,19 @@ export function ProjectDeployProgress({
       <LinearProgress variant="determinate" value={progress} sx={{ mb: 2 }} />
 
       <Typography variant="h6" sx={{ mb: 2 }}>
-        Deployment-Fortschritt ({successCount}/{statuses.length})
+        Deployment progress ({successCount}/{statuses.length})
       </Typography>
 
       {hasErrors && isComplete && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          Deployment fehlgeschlagen.{" "}
-          {statuses.filter((s) => s.status === "rolled-back").length} App(s) wurden zurückgerollt.
+          The deployment failed.{" "}
+          {statuses.filter((s) => s.status === "rolled-back").length} app(s) were rolled back.
         </Alert>
       )}
 
       {!hasErrors && isComplete && statuses.length > 0 && (
         <Alert severity="success" sx={{ mb: 2 }}>
-          Projekt erfolgreich deployt!
+          The project was deployed.
         </Alert>
       )}
 
@@ -116,7 +116,9 @@ export function ProjectDeployProgress({
           return (
             <Paper key={stepIndex} variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
               <Box sx={{ px: 2, py: 1, bgcolor: "grey.100", borderBottom: "1px solid", borderColor: "divider" }}>
-                <Typography variant="subtitle2" fontWeight="bold">
+                <Typography variant="subtitle2" sx={{
+                  fontWeight: "bold"
+                }}>
                   Schritt {stepIndex + 1}
                   {stepStatuses.length > 1 && (
                     <Chip
@@ -157,8 +159,10 @@ export function ProjectDeployProgress({
                     <ListItemText
                       primary={status.stackName}
                       secondary={status.error || STATUS_LABEL[status.status]}
-                      secondaryTypographyProps={{
-                        color: status.status === "error" ? "error" : "textSecondary",
+                      slotProps={{
+                        secondary: {
+                          color: status.status === "error" ? "error" : "textSecondary",
+                        }
                       }}
                     />
                     <Chip
@@ -180,12 +184,12 @@ export function ProjectDeployProgress({
         <Box sx={{ display: "flex", gap: 1, mt: 3, justifyContent: "flex-end" }}>
           {!hasErrors && (
             <Button variant="outlined" onClick={() => navigate(createRoute("/environments"))}>
-              Zu Umgebungen
+              Go to environments
             </Button>
           )}
           {onClose && (
             <Button variant="contained" onClick={onClose}>
-              Schließen
+              Close
             </Button>
           )}
         </Box>

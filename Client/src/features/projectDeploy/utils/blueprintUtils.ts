@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 
 // ─── Blueprint v2 ────────────────────────────────────────────────────────────
 // Instance-agnostic: identifies registries by URL, not internal IDs.
@@ -47,21 +47,21 @@ export function parseBlueprint(yamlText: string): Blueprint {
   try {
     const parsed = yaml.load(yamlText) as unknown;
     if (!parsed || typeof parsed !== "object") {
-      throw new Error("Blueprint muss ein YAML-Objekt sein");
+      throw new Error("A blueprint must be a YAML object");
     }
     const bp = parsed as Blueprint;
     if (!bp.project) {
-      throw new Error("Blueprint muss einen 'project'-Schlüssel haben");
+      throw new Error("A blueprint must have a 'project' key");
     }
     const hasSteps = Array.isArray(bp.project.steps);
     const hasApps = Array.isArray(bp.project.apps);
     if (!hasSteps && !hasApps) {
-      throw new Error("Blueprint muss 'project.steps' oder 'project.apps' enthalten");
+      throw new Error("A blueprint must contain 'project.steps' or 'project.apps'");
     }
     return bp;
   } catch (err) {
     if (err instanceof yaml.YAMLException) {
-      throw new Error(`Ungültiges YAML: ${err.message}`);
+      throw new Error(`Invalid YAML: ${err.message}`);
     }
     throw err;
   }
@@ -121,8 +121,8 @@ export function exportBlueprint(
 
   return (
     "# AppOrchestrator Project Blueprint v2\n" +
-    "# Enthält keine Secrets — diese werden beim Import im Wizard abgefragt\n" +
-    "# Funktioniert mit jeder AppOrchestrator-Instanz, die die referenzierten Registries kennt\n" +
+    "# Carries no secrets — those are asked for in the wizard on import\n" +
+    "# Works with any AppOrchestrator instance that knows the registries referenced here\n" +
     yamlStr
   );
 }
@@ -134,29 +134,29 @@ export function validateBlueprintStructure(bp: Blueprint): string[] {
   const errors: string[] = [];
 
   if (!bp.project) {
-    errors.push("Fehlender 'project'-Schlüssel");
+    errors.push("Missing 'project' key");
     return errors;
   }
 
   if (!bp.project.name) {
-    errors.push("Fehlender 'project.name'");
+    errors.push("Missing 'project.name'");
   }
 
   const steps = getBlueprintSteps(bp);
   if (steps.length === 0) {
-    errors.push("Blueprint muss mindestens einen Schritt mit Apps enthalten");
+    errors.push("A blueprint must contain at least one step with apps");
     return errors;
   }
 
   steps.forEach((step, stepIdx) => {
     if (!Array.isArray(step.apps) || step.apps.length === 0) {
-      errors.push(`Schritt ${stepIdx + 1}: muss mindestens eine App enthalten`);
+      errors.push(`Step ${stepIdx + 1}: must contain at least one app`);
       return;
     }
     step.apps.forEach((app, appIdx) => {
-      if (!app.registryUrl) errors.push(`Schritt ${stepIdx + 1}, App ${appIdx + 1}: fehlende 'registryUrl'`);
-      if (!app.packageId) errors.push(`Schritt ${stepIdx + 1}, App ${appIdx + 1}: fehlende 'packageId'`);
-      if (!app.version) errors.push(`Schritt ${stepIdx + 1}, App ${appIdx + 1}: fehlende 'version'`);
+      if (!app.registryUrl) errors.push(`Step ${stepIdx + 1}, app ${appIdx + 1}: missing 'registryUrl'`);
+      if (!app.packageId) errors.push(`Step ${stepIdx + 1}, app ${appIdx + 1}: missing 'packageId'`);
+      if (!app.version) errors.push(`Step ${stepIdx + 1}, app ${appIdx + 1}: missing 'version'`);
     });
   });
 

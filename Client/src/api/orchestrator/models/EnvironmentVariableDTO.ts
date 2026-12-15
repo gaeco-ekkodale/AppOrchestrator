@@ -15,5 +15,6 @@
 export type EnvironmentVariableDTO = {
     name?: string;
     value?: string;
+    isSecret?: boolean;
 };
 

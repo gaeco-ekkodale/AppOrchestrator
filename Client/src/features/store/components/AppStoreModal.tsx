@@ -56,8 +56,10 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
       onClose={onClose}
       maxWidth="lg"
       fullWidth
-      PaperProps={{
-        sx: { borderRadius: 3, overflow: "hidden", height: "80vh" },
+      slotProps={{
+        paper: {
+          sx: { borderRadius: 3, overflow: "hidden", height: "80vh" },
+        }
       }}
     >
       {app && (
@@ -76,7 +78,9 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
               <AppIcon name={app.name} iconUrl={app.iconUrl} size={48} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="h6" fontWeight="bold" noWrap>
+                <Typography variant="h6" noWrap sx={{
+                  fontWeight: "bold"
+                }}>
                   {app.name}
                 </Typography>
                 <Box
@@ -89,15 +93,19 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
                 >
                   <Typography
                     variant="body2"
-                    color="text.secondary"
                     noWrap
                     title={app.packageId}
+                    sx={{
+                      color: "text.secondary"
+                    }}
                   >
                     {app.packageId}
                   </Typography>
                   {app.ownerUsername && (
-                    <Typography variant="caption" color="text.secondary">
-                      · von {app.ownerUsername}
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
+                      · by {app.ownerUsername}
                     </Typography>
                   )}
                   <Chip
@@ -117,7 +125,7 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
               onClick={onClose}
               size="small"
               sx={{ position: "absolute", right: 14, top: 14 }}
-              aria-label="Schließen"
+              aria-label="Close"
             >
               <CloseIcon fontSize="small" />
             </IconButton>
@@ -142,13 +150,15 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
             ) : error ? (
               <Box sx={{ p: 3, width: "100%" }}>
                 <Alert severity="error">
-                  Versionen konnten nicht geladen werden.
+                  The versions could not be loaded.
                 </Alert>
               </Box>
             ) : versions.length === 0 ? (
               <Box sx={{ p: 3, width: "100%" }}>
-                <Typography variant="body2" color="text.secondary">
-                  Keine Versionen verfügbar.
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
+                  No versions available.
                 </Typography>
               </Box>
             ) : (
@@ -202,12 +212,12 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
                             >
                               <Typography
                                 variant="body2"
-                                fontWeight={
-                                  selected?.version === v.version
+                                noWrap
+                                sx={{
+                                  fontWeight: selected?.version === v.version
                                     ? "bold"
                                     : "medium"
-                                }
-                                noWrap
+                                }}
                               >
                                 v{v.version}
                               </Typography>
@@ -217,8 +227,10 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
                           secondary={new Date(v.createdAt).toLocaleDateString(
                             "de-DE",
                           )}
-                          secondaryTypographyProps={{
-                            variant: "caption",
+                          slotProps={{
+                            secondary: {
+                              variant: "caption",
+                            }
                           }}
                         />
                       </ListItemButton>
@@ -250,10 +262,12 @@ export function AppStoreModal({ app, onClose }: AppStoreModalProps) {
                   ) : (
                     <Typography
                       variant="body2"
-                      color="text.secondary"
-                      sx={{ py: 4, textAlign: "center" }}
-                    >
-                      Wähle eine Version aus.
+                      sx={{
+                        color: "text.secondary",
+                        py: 4,
+                        textAlign: "center"
+                      }}>
+                      Pick a version.
                     </Typography>
                   )}
                 </Box>

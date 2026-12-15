@@ -16,5 +16,6 @@ export type StackComposeResponse = {
     stackName?: string;
     composeContent?: string;
     envConfig?: Record<string, string>;
+    secretsSet?: Array<string>;
 };
 

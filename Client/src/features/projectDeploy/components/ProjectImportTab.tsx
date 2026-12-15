@@ -40,7 +40,7 @@ export function ProjectImportTab() {
         const errors = validateBlueprintStructure(blueprint);
 
         if (errors.length > 0) {
-          showToast(`Blueprint-Fehler: ${errors.join(", ")}`, "error");
+          showToast(`Blueprint error: ${errors.join(", ")}`, "error");
           return;
         }
 
@@ -49,7 +49,7 @@ export function ProjectImportTab() {
         });
       } catch (err) {
         showToast(
-          `Import-Fehler: ${err instanceof Error ? err.message : "Unbekannter Fehler"}`,
+          `Import error: ${err instanceof Error ? err.message : "Unknown error"}`,
           "error",
         );
       }
@@ -72,13 +72,20 @@ export function ProjectImportTab() {
     >
       <AccountTreeIcon sx={{ fontSize: 48, color: "text.secondary" }} />
       <Box>
-        <Typography variant="h6" fontWeight="bold" gutterBottom>
+        <Typography variant="h6" gutterBottom sx={{
+          fontWeight: "bold"
+        }}>
           Projekt-Blueprint importieren
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 440 }}>
-          Importiere eine Blueprint-YAML-Datei, um mehrere Apps mit vordefinierten
-          Deployment-Schritten schnell zu deployen. Blueprint-Dateien enthalten keine Secrets —
-          diese werden im Wizard abgefragt.
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            maxWidth: 440
+          }}>
+          Import a blueprint YAML file to deploy several apps at once, with their deployment
+          steps already laid out. Blueprint files carry no secrets — those are asked for in the
+          wizard.
         </Typography>
       </Box>
 

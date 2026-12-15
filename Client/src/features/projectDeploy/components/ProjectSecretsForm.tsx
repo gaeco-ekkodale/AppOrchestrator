@@ -8,21 +8,17 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import {
   Box,
   Typography,
-  TextField,
   Alert,
   CircularProgress,
-  InputAdornment,
-  IconButton,
   Tooltip,
 } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import { aggregateEnvSchemas, type AggregatedField } from "../utils/envAggregation";
+import { EnvFieldInput } from "@/features/store/components/EnvFieldInput";
+import { aggregateEnvSchemas, aggregatedFieldError } from "../utils/envAggregation";
 import { useMergedEnvSchemas, type AppWithSchema } from "../hooks/useMergedEnvSchemas";
 
 export interface ProjectSecretsFormProps {
@@ -39,25 +35,13 @@ export function ProjectSecretsForm({
   sharedVarKeys,
 }: ProjectSecretsFormProps) {
   const { schemas, isLoading, error } = useMergedEnvSchemas(apps);
-  const [aggregatedFields, setAggregatedFields] = useState<AggregatedField[]>([]);
-  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    if (Object.keys(schemas).length > 0) {
-      const aggregated = aggregateEnvSchemas(schemas, sharedVarKeys);
-      setAggregatedFields(aggregated);
-    }
-  }, [schemas, sharedVarKeys]);
+  const aggregatedFields = useMemo(
+    () => aggregateEnvSchemas(schemas, sharedVarKeys),
+    [schemas, sharedVarKeys],
+  );
 
   const handleFieldChange = (fieldName: string, value: string) => {
     onChange({ ...values, [fieldName]: value });
-  };
-
-  const toggleShowPassword = (fieldName: string) => {
-    setShowPasswords((prev) => ({
-      ...prev,
-      [fieldName]: !prev[fieldName],
-    }));
   };
 
   if (isLoading) {
@@ -71,7 +55,7 @@ export function ProjectSecretsForm({
   if (error) {
     return (
       <Alert severity="warning">
-        Env-Schemas konnten nicht geladen werden: {error}
+        The env schemas could not be loaded: {error}
       </Alert>
     );
   }
@@ -79,8 +63,8 @@ export function ProjectSecretsForm({
   if (aggregatedFields.length === 0) {
     return (
       <Alert severity="info">
-        Alle Env-Variablen haben Defaults oder werden vom Environment bereitgestellt.
-        Keine zusätzliche Konfiguration erforderlich.
+        Every env variable either has a default or comes from the environment. Nothing else
+        needs configuring.
       </Alert>
     );
   }
@@ -88,58 +72,39 @@ export function ProjectSecretsForm({
   return (
     <Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-        <Typography variant="h6" fontWeight="bold">
+        <Typography variant="h6" sx={{
+          fontWeight: "bold"
+        }}>
           Erforderliche Einstellungen
         </Typography>
-        <Tooltip title="Nur Felder ohne Standard-Werte und nicht vom Environment bereitgestellt">
+        <Tooltip title="Only fields without a default that the environment does not provide">
           <InfoOutlinedIcon fontSize="small" sx={{ color: "text.secondary" }} />
         </Tooltip>
       </Box>
 
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {aggregatedFields.map((field) => (
-          <Box key={field.name}>
-            <TextField
-              label={field.label}
-              type={field.type === "password" && !showPasswords[field.name] ? "password" : "text"}
-              value={values[field.name] ?? ""}
-              onChange={(e) => handleFieldChange(field.name, e.target.value)}
-              required={field.required}
-              helperText={field.description}
-              fullWidth
+        {aggregatedFields.map((aggregated) => (
+          <Box key={aggregated.field.name}>
+            <EnvFieldInput
+              field={aggregated.field}
+              label={aggregated.field.label}
+              value={values[aggregated.field.name] ?? ""}
+              onChange={(v) => handleFieldChange(aggregated.field.name, v)}
+              error={aggregatedFieldError(aggregated, values[aggregated.field.name])}
+              helperText={aggregated.field.description}
+              required
               size="small"
-              slotProps={{
-                input:
-                  field.type === "password"
-                    ? {
-                        endAdornment: (
-                          <InputAdornment position="end">
-                            <IconButton
-                              size="small"
-                              onClick={() => toggleShowPassword(field.name)}
-                              edge="end"
-                              aria-label={
-                                showPasswords[field.name]
-                                  ? "Passwort ausblenden"
-                                  : "Passwort anzeigen"
-                              }
-                            >
-                              {showPasswords[field.name] ? (
-                                <VisibilityOffIcon fontSize="small" />
-                              ) : (
-                                <VisibilityIcon fontSize="small" />
-                              )}
-                            </IconButton>
-                          </InputAdornment>
-                        ),
-                      }
-                    : undefined,
-              }}
             />
 
-            {field.appliesTo.length > 1 && (
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: "block" }}>
-                Gilt für: {field.appliesTo.join(", ")}
+            {aggregated.appliesTo.length > 1 && (
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  mt: 0.5,
+                  display: "block"
+                }}>
+                Applies to: {aggregated.appliesTo.join(", ")}
               </Typography>
             )}
           </Box>

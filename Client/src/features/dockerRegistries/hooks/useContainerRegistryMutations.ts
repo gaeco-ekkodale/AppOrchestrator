@@ -31,14 +31,14 @@ export function useCreateContainerRegistryMutation(
     mutationFn: (payload: CreateContainerRegistryRequest) =>
       ContainerRegistriesService.createContainerRegistry(payload),
     onSuccess: (data) => {
-      showToast("Registry hinzugefügt und docker login ausgeführt", "success");
+      showToast("Registry added and docker login run", "success");
       queryClient.invalidateQueries({
         queryKey: containerRegistriesQueryKeys.all,
       });
       onSuccess?.(data);
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Hinzufügen"), "error"),
+      showToast(getApiErrorMessage(err, "Adding failed"), "error"),
   });
 }
 
@@ -53,14 +53,14 @@ export function useUpdateContainerRegistryMutation(
     mutationFn: (payload: UpdateContainerRegistryRequest) =>
       ContainerRegistriesService.updateContainerRegistry(id, payload),
     onSuccess: (data) => {
-      showToast("Registry aktualisiert und docker login erneuert", "success");
+      showToast("Registry updated and docker login renewed", "success");
       queryClient.invalidateQueries({
         queryKey: containerRegistriesQueryKeys.all,
       });
       onSuccess?.(data);
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Aktualisieren"), "error"),
+      showToast(getApiErrorMessage(err, "Update failed"), "error"),
   });
 }
 
@@ -73,7 +73,7 @@ export function useDeleteContainerRegistryMutation(onSuccess?: () => void) {
       ContainerRegistriesService.deleteContainerRegistry(id),
     onSuccess: () => {
       showToast(
-        "Container-Registry entfernt und docker logout ausgeführt",
+        "Container registry removed and docker logout run",
         "success",
       );
       queryClient.invalidateQueries({
@@ -82,7 +82,7 @@ export function useDeleteContainerRegistryMutation(onSuccess?: () => void) {
       onSuccess?.();
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Entfernen"), "error"),
+      showToast(getApiErrorMessage(err, "Removing failed"), "error"),
   });
 }
 
@@ -97,7 +97,7 @@ export function useTestContainerRegistryMutation(
       onSuccess?.(data);
     },
     onError: (err: unknown) => {
-      onError?.(getApiErrorMessage(err, "Fehler beim Testen"));
+      onError?.(getApiErrorMessage(err, "The test failed"));
     },
   });
 }

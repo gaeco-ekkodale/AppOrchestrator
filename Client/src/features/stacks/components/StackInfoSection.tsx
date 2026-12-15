@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -21,6 +21,7 @@ import {useAppVersions} from "@/features/registryClient/hooks/useAppVersions";
 import {appDetailQueryOptions} from "@/features/registryClient/queries";
 import {useEnvSchema} from "@/features/registryClient/hooks/useEnvSchema";
 import {useUpdateStackMutation} from "@/features/stacks/hooks/useStackMutations";
+import {compareVersions, newestAllowedVersion} from "@/utils/versions";
 
 interface StackInfoSectionProps {
   stack: StackDetailsDTO;
@@ -51,27 +52,16 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
 
   const {versions} = useAppVersions(registryId ?? "", packageId ?? "");
 
-  // Filter versions by the network's allowed suffixes.
-  // A version is eligible when:
-  //   - no suffixes are configured (no restriction), OR
-  //   - the version's pre-release part (after the first "-") matches an allowed suffix.
+  // The newest version on one of the network's channels.
   const latestVersion = useMemo(() => {
     if (!versions.length) return appDetail?.defaultVersion ?? "";
-    const eligible =
-      allowedSuffixes.length === 0
-        ? versions
-        : versions.filter((v) => {
-            const dash = v.version.indexOf("-");
-            const preRelease = dash >= 0 ? v.version.slice(dash + 1).toLowerCase() : "";
-            return allowedSuffixes.some((s) =>
-              s === "" ? dash < 0 : preRelease === s.toLowerCase(),
-            );
-          });
-    return eligible[0]?.version ?? "";
+    return newestAllowedVersion(versions.map((v) => v.version), allowedSuffixes) ?? "";
   }, [versions, allowedSuffixes, appDetail?.defaultVersion]);
 
   const hasUpdateAvailable =
-    isRegistryStack && !!latestVersion && latestVersion !== (stack.packageVersion ?? "");
+    isRegistryStack &&
+    !!latestVersion &&
+    (!stack.packageVersion || compareVersions(latestVersion, stack.packageVersion) > 0);
 
   const {schema: currentSchema, isLoading: currentSchemaLoading} = useEnvSchema(
     registryId ?? "",
@@ -98,10 +88,10 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
 
   const handleUpdateConfirm = () => {
     if (!stack || !canOneClickUpdate) return;
-    updateStackMutation.mutate(
-      {version: latestVersion},
-      {onSettled: () => setUpdateDialogOpen(false)},
-    );
+    // Closed on confirm, not on completion: the update is queued, the chip reports it, and
+    // holding the dialog open would only stop the user doing anything else meanwhile.
+    updateStackMutation.mutate({version: latestVersion});
+    setUpdateDialogOpen(false);
   };
 
   return (
@@ -117,14 +107,22 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
         }}
       >
         <Box>
-          <Typography variant="h4" fontWeight="bold">
+          <Typography variant="h4" sx={{
+            fontWeight: "bold"
+          }}>
             {stack.stackName}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             Docker-Projekt: {stack.dockerProjectName}
           </Typography>
         </Box>
-        <StackStatusChip status={stack.status} />
+        <StackStatusChip
+          status={stack.status}
+          operationId={stack.lastOperationId}
+          warnings={stack.lastOperationWarnings}
+        />
       </Box>
 
       <Divider sx={{mb: 2}} />
@@ -143,11 +141,15 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
             size={36}
           />
           <Box>
-            <Typography variant="body2" fontWeight={600}>
+            <Typography variant="body2" sx={{
+              fontWeight: 600
+            }}>
               {appDetail?.name ?? stack.packageId}
             </Typography>
             {appDetail?.description && (
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {appDetail.description}
               </Typography>
             )}
@@ -167,14 +169,14 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
                 onClick={() => setUpdateDialogOpen(true)}
                 disabled={updateStackMutation.isPending}
               >
-                Auf {latestVersion} updaten
+                Update to {latestVersion}
               </Button>
             ) : undefined
           }
         >
           {canOneClickUpdate
-            ? `Update verfügbar: ${stack.packageVersion ?? "–"} → ${latestVersion}`
-            : `Update verfügbar (${latestVersion}), aber neue Environment-Variablen erkannt. Bitte über Konfiguration aktualisieren.`}
+            ? `Update available: ${stack.packageVersion ?? "–"} → ${latestVersion}`
+            : `Update available (${latestVersion}), but it brings new environment variables. Apply it from the Configuration tab.`}
         </Alert>
       )}
 
@@ -182,7 +184,12 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
         {isRegistryStack ? (
           <>
             <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
                 Package
               </Typography>
               <Box sx={{minHeight: 24, display: "flex", alignItems: "center"}}>
@@ -190,7 +197,12 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
               </Box>
             </Box>
             <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
                 Version
               </Typography>
               <Box sx={{minHeight: 24, display: "flex", alignItems: "center"}}>
@@ -198,7 +210,12 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
               </Box>
             </Box>
             <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
                 Registry
               </Typography>
               <Box sx={{minHeight: 24, display: "flex", alignItems: "center"}}>
@@ -208,7 +225,12 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
           </>
         ) : (
           <Box>
-            <Typography variant="caption" color="text.secondary" display="block">
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block"
+              }}>
               Quelle
             </Typography>
             <Chip
@@ -222,15 +244,25 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
         {!isExternalStack && (
           <>
             <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
-                Erstellt
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
+                Created
               </Typography>
               <Typography variant="body2">
                 {stack.createdAt ? new Date(stack.createdAt).toLocaleString("de-DE") : "–"}
               </Typography>
             </Box>
             <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
                 Aktualisiert
               </Typography>
               <Typography variant="body2">
@@ -245,7 +277,6 @@ export function StackInfoSection({stack}: StackInfoSectionProps) {
         open={updateDialogOpen}
         currentVersion={stack.packageVersion}
         targetVersion={latestVersion}
-        loading={updateStackMutation.isPending}
         onConfirm={handleUpdateConfirm}
         onClose={() => setUpdateDialogOpen(false)}
       />

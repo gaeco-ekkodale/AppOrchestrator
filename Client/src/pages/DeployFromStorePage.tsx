@@ -28,14 +28,14 @@ import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import {useQuery} from "@tanstack/react-query";
 import {useRegistries} from "@/features/appRegistries/hooks/useRegistries";
 import {useNetworks} from "@/features/networks/hooks/useNetworks";
-import {mergeNetworkSharedVariables} from "@/features/networks/sharedVariables";
 import {AppDeployHeader, EnvSchemaForm, PackageFilesSection, isEnvSchemaValid} from "@/features/store/components";
 import {useEnvSchema} from "@/features/registryClient/hooks/useEnvSchema";
 import {useAppVersions} from "@/features/registryClient/hooks/useAppVersions";
 import {appDetailQueryOptions} from "@/features/registryClient/queries";
+import {omitEmpty} from "@/features/stacks/envConfig";
 import {useCreateStackMutation} from "@/features/stacks/hooks/useStackMutations";
 import {LoadingSpinner} from "@/features/shared/components";
-import {getSharedVariablesForNetwork} from "@/features/networks/sharedVariables";
+import {getSharedVariablesForNetwork, providedSharedNames} from "@/features/networks/sharedVariables";
 import {createRoute} from "@/utils/routing";
 
 function DeployFromStorePage() {
@@ -93,8 +93,8 @@ function DeployFromStoreContent({
     }
   }, [app?.name]);
 
-  const deployMutation = useCreateStackMutation((data) => {
-    navigate(createRoute(`/stacks/${data.dockerProjectName}`));
+  const deployMutation = useCreateStackMutation((operation) => {
+    navigate(createRoute(`/stacks/${operation.projectName}`));
   });
 
   const handleDeploy = () => {
@@ -103,7 +103,7 @@ function DeployFromStoreContent({
       registryId,
       packageId,
       version,
-      envConfig: mergeNetworkSharedVariables(networkName, envValues, networks),
+      envConfig: omitEmpty(envValues),
       networkName,
     });
   };
@@ -113,20 +113,20 @@ function DeployFromStoreContent({
   if (!registry) {
     return (
       <Container maxWidth="md" sx={{py: 4}}>
-        <Alert severity="error">Registry mit ID {registryId} wurde nicht gefunden.</Alert>
+        <Alert severity="error">No registry with the ID {registryId} was found.</Alert>
       </Container>
     );
   }
 
   const selectedNetwork = networks.find((n) => n.name === networkName);
   const currentSharedVars = getSharedVariablesForNetwork(selectedNetwork);
-  const sharedKeySet = new Set(currentSharedVars.map((v) => v.key));
+  const sharedKeySet = providedSharedNames(currentSharedVars);
 
   const noEnvironments = networks.length === 0;
   const isValid =
     stackName.trim() !== "" &&
     networkName !== "" &&
-    isEnvSchemaValid(schema, envValues, sharedKeySet);
+    isEnvSchemaValid(schema, envValues, {shared: sharedKeySet});
 
   return (
     <Container maxWidth="md" sx={{py: 4}}>
@@ -136,7 +136,7 @@ function DeployFromStoreContent({
         startIcon={<ArrowBackIcon />}
         sx={{mb: 2}}
       >
-        Zurück zum App Store
+        Back to the app store
       </Button>
 
       <AppDeployHeader
@@ -160,15 +160,17 @@ function DeployFromStoreContent({
                   size="small"
                   color="inherit"
                 >
-                  Erstellen
+                  Create
                 </Button>
               }
             >
-              Zuerst ein Environment erstellen, bevor ein Stack deployed werden kann.
+              Create an environment first — a stack cannot be deployed without one.
             </Alert>
           )}
 
-          <Typography variant="h6" fontWeight="bold" gutterBottom>
+          <Typography variant="h6" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
             Stack-Konfiguration
           </Typography>
           <Divider sx={{mb: 2}} />
@@ -182,7 +184,7 @@ function DeployFromStoreContent({
               }}
               fullWidth
               required
-              helperText="Eindeutiger Name für diesen Stack (z. B. myapp-prod)"
+              helperText="A name unique to this stack (e.g. myapp-prod)"
             />
             <TextField
               select
@@ -192,7 +194,7 @@ function DeployFromStoreContent({
               fullWidth
               required
               disabled={noEnvironments}
-              helperText="Netzwerk, dem dieser Stack beitreten soll"
+              helperText="The network this stack joins"
             >
               {networks.map((n) => (
                 <MenuItem key={n.name} value={n.name ?? ""}>
@@ -232,7 +234,7 @@ function DeployFromStoreContent({
               onClick={handleDeploy}
               disabled={!isValid || deployMutation.isPending}
             >
-              Deployen
+              Deploy
             </Button>
           </Box>
         </CardContent>

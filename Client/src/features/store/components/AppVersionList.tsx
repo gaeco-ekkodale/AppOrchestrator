@@ -49,16 +49,20 @@ export function AppVersionList({
   if (hasError) {
     return (
       <Alert severity="error" sx={{ mt: 1 }}>
-        Versionen konnten nicht geladen werden.
+        The versions could not be loaded.
       </Alert>
     );
   }
 
   if (versions.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-        Keine Versionen verfügbar.
-      </Typography>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          py: 2
+        }}>No versions available.
+              </Typography>
     );
   }
 
@@ -88,7 +92,9 @@ export function AppVersionList({
               <Box
                 sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}
               >
-                <Typography variant="subtitle1" fontWeight="bold">
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: "bold"
+                }}>
                   v{v.version}
                 </Typography>
                 <VersionBadges version={v} />
@@ -97,9 +103,10 @@ export function AppVersionList({
               {v.description && (
                 <Typography
                   variant="body2"
-                  color="text.secondary"
-                  sx={{ mb: 0.5 }}
-                >
+                  sx={{
+                    color: "text.secondary",
+                    mb: 0.5
+                  }}>
                   {v.description}
                 </Typography>
               )}
@@ -111,18 +118,22 @@ export function AppVersionList({
                       fontSize="small"
                       sx={{ color: "text.disabled" }}
                     />
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       {v.downloads}
                     </Typography>
                   </Box>
                 </Tooltip>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {new Date(v.createdAt).toLocaleDateString("de-DE")}
                 </Typography>
               </Box>
             </Box>
 
-            <Tooltip title={v.isDeprecated ? "Diese Version ist veraltet" : ""}>
+            <Tooltip title={v.isDeprecated ? "This version is deprecated" : ""}>
               <span>
                 <Button
                   component={Link}
@@ -140,7 +151,7 @@ export function AppVersionList({
                     )
                   }
                 >
-                  Konfigurieren & Deployen
+                  Configure & deploy
                 </Button>
               </span>
             </Tooltip>

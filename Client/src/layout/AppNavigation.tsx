@@ -44,10 +44,11 @@ export function AppNavigation() {
         <Toolbar disableGutters>
           <Typography
             variant="h6"
-            fontWeight="bold"
             color="primary"
-            sx={{ mr: 4 }}
-          >
+            sx={{
+              fontWeight: "bold",
+              mr: 4
+            }}>
             AppOrchestrator
           </Typography>
 

@@ -25,7 +25,7 @@ import {
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import StorefrontIcon from "@mui/icons-material/Storefront";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import type {AppWithRegistry} from "@/features/registryClient/registryApiClient";
 import {useAllApps} from "@/features/registryClient/hooks/useAllApps";
 import {AppStoreCard, AppStoreModal} from "@/features/store/components";
@@ -79,13 +79,17 @@ function AppStorePage() {
             <Box sx={{display: "flex", alignItems: "center", gap: 1.5, mb: 2}}>
               <StorefrontIcon color="primary" />
               <Box sx={{flex: 1}}>
-                <Typography variant="h5" fontWeight="bold">
+                <Typography variant="h5" sx={{
+                  fontWeight: "bold"
+                }}>
                   App Store
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {registryCount} Registr{registryCount === 1 ? "y" : "ies"}
                   &ensp;&middot;&ensp;{apps.length} App
-                  {apps.length === 1 ? "" : "s"} verfügbar
+                  {apps.length === 1 ? "" : "s"} available
                 </Typography>
               </Box>
             </Box>
@@ -94,7 +98,7 @@ function AppStorePage() {
               <TextField
                 sx={{flex: 1}}
                 size="small"
-                placeholder="Apps suchen nach Name, Package-ID, Tag …"
+                placeholder="Search apps by name, package ID or tag …"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 slotProps={{
@@ -114,7 +118,7 @@ function AppStorePage() {
                   value={registryFilter}
                   onChange={(e) => setRegistryFilter(e.target.value)}
                 >
-                  <MenuItem value="">Alle Registries</MenuItem>
+                  <MenuItem value="">All registries</MenuItem>
                   {registryOptions.map((r) => (
                     <MenuItem key={r.id} value={r.id}>
                       {r.name}
@@ -127,17 +131,18 @@ function AppStorePage() {
 
           {errors.length > 0 && (
             <Alert severity="warning" icon={<ErrorOutlineIcon />} sx={{mb: 3}}>
-              {errors.length} Registr{errors.length === 1 ? "y" : "ies"} konnte
-              {errors.length === 1 ? "" : "n"} nicht erreicht werden. Apps anderer Registries werden
-              trotzdem angezeigt.
+              {errors.length} registr{errors.length === 1 ? "y" : "ies"} could not be reached.
+              Apps from the other registries are shown anyway.
             </Alert>
           )}
 
           {filtered.length === 0 ? (
             <Paper sx={{p: 6, textAlign: "center", borderRadius: 2}}>
               <StorefrontIcon sx={{fontSize: 64, color: "text.secondary", mb: 2}} />
-              <Typography variant="h6" color="text.secondary">
-                {search ? `Keine Apps für „${search}" gefunden` : "Keine Apps verfügbar"}
+              <Typography variant="h6" sx={{
+                color: "text.secondary"
+              }}>
+                {search ? `No apps found for "${search}"` : "No apps available"}
               </Typography>
             </Paper>
           ) : (

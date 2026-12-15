@@ -1,0 +1,63 @@
+# Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+#
+# This file is part of the gaeco platform system.
+#
+# Use of this file is governed by the terms of the license
+# in LICENSE.md at the root of this repository.
+# Unauthorized copying, modification, distribution, or use of this file,
+# via any medium, is strictly prohibited except as expressly permitted
+# under that license.
+
+# Local development: published host ports, build-from-source and no Keycloak.
+# `docker compose up` merges this file with docker-compose.yml.
+services:
+  app-orchestrator-postgres:
+    restart: "no"
+    ports:
+      - "127.0.0.1:${ORCHESTRATOR_POSTGRES_OUTERPORT}:5432"
+
+  app-orchestrator-server:
+    build:
+      # Repository root: Directory.Packages.props (Central Package Management) lives there.
+      context: ..
+      dockerfile: Server/Api/Dockerfile
+    restart: "no"
+    ports:
+      - "127.0.0.1:${ORCHESTRATOR_SERVER_OUTERPORT}:80"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Local dev / bootstrap: no Keycloak required -> run without auth (see DisabledAuthHandler).
+      Auth__Enabled: "false"
+      # Bei Auth__Enabled=true muss app-orchestrator-server zusaetzlich an gaeco-network
+      # haengen, damit keycloak-server aufloesbar ist (lokal ungenutzt, da Auth off).
+      Keycloak__Host: http://keycloak-server:8080
+      Orchestrator__DockerHostUri: unix:///var/run/docker.sock
+
+  app-orchestrator-client:
+    build:
+      context: ../Client
+      dockerfile: docker/Dockerfile
+    restart: "no"
+    ports:
+      - "127.0.0.1:${ORCHESTRATOR_CLIENT_OUTERPORT}:80"
+    environment:
+      # Matches Auth__Enabled=false on the server (skips the OIDC login flow).
+      VITE_AUTH_DISABLED: "true"
+    networks:
+      - gaeco-network
+    labels:
+      # The orchestrator's own MFE for a platform host: its client id and its plugin metadata.
+      - "app.client=app-orchestrator"
+      - "app.mfe.displayName=App Orchestrator"
+      - "app.mfe.description=App Orchestrator Application"
+      - "app.mfe.iconPath=/icon.svg"
+      - "app.mfe.entrypointPath=/assets/remoteEntry.js"
+      - "app.mfe.exposedModule=App"
+      - "app.mfe.route=${MOUNT_ROUTE}"
+
+networks:
+  gaeco-network:
+    name: ${ENVIRONMENT_NETWORK}
+    external: true
+  traefik-proxy:
+    external: false

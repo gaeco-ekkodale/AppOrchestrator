@@ -8,79 +8,60 @@
 # via any medium, is strictly prohibited except as expressly permitted
 # under that license.
 
-# ============================================================================
-# Docker Compose Configuration - App Orchestrator
-# ============================================================================
-# Services are organized in the following order:
-# 1. Infrastructure Services (Databases)
-# 2. Application Services (Backend, Frontend)
-# ============================================================================
+# The base file is started without -p; without a name there would be duplicate stacks on the same data
+# (exception COMPOSE-TOPLEVEL in naming.yaml).
 name: app-orchestrator
 services:
-  # ==========================================================================
-  # 1. INFRASTRUCTURE SERVICES
-  # ==========================================================================
-
-  # --------------------------------------------------------------------------
-  # PostgreSQL Database for Application Orchestrator
-  # --------------------------------------------------------------------------
-
-  apporchestrator-postgres:
-    image: postgres:14
-    restart: always
+  app-orchestrator-postgres:
+    image: postgres:18
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${ORCHESTRATOR_POSTGRES_USER}
       POSTGRES_PASSWORD: ${ORCHESTRATOR_POSTGRES_PASSWORD}
       POSTGRES_DB: ${ORCHESTRATOR_POSTGRES_DATABASE}
-    expose:
-      - 5432
-    healthcheck:
-      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
-      interval: 10s
-      timeout: 5s
-      retries: 50
     volumes:
-      - ${VOLUME_BASE_PATH}/orchestrator/postgres/:/var/lib/postgresql/data
+      # PostgreSQL 18 keeps its data in /var/lib/postgresql/18/docker -> mount the parent directory.
+      - ${VOLUME_BASE_PATH}/orchestrator/postgres/:/var/lib/postgresql
     networks:
       - internal
+    healthcheck:
+      # Every check starts a process in the container: often while starting, rarely once healthy.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+      start_interval: 2s
 
-  # --------------------------------------------------------------------------
-
-  # ==========================================================================
-  # 2. APPLICATION SERVICES
-  # ==========================================================================
-
-  # --------------------------------------------------------------------------
-  # App Orchestrator Backend API (ASP.NET Core)
-  # --------------------------------------------------------------------------
-  apporchestrator-server:
-    image: ${IMAGE_BASE_PATH}/apporchestrator-server:${ORCHESTRATOR_SERVER_TAG}
-    restart: always
-    expose:
-      - 80
+  app-orchestrator-server:
+    image: ${IMAGE_BASE_PATH}/app-orchestrator-server:${ORCHESTRATOR_SERVER_TAG}
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       DOTNET_RUNNING_IN_CONTAINER: "true"
       Keycloak__Host: ${PROTOCOL}://${KEYCLOAK_SERVER_HOSTNAME}
       Keycloak__Realm: ${KEYCLOAK_REALM}
-      Keycloak__ClientId: ${KEYCLOAK_SERVER_CLIENT_ID}
-      Postgres__Host: apporchestrator-postgres
+      Keycloak__ClientId: ${KEYCLOAK_CLIENT_CLIENT_ID}
+      # The platform host of an environment is found by its label orchestrator.platform=true; its key comes from
+      # its label orchestrator.platform.key.
+      Modules__PlatformRegistration__Enabled: ${PLATFORM_REGISTRATION_ENABLED}
+      Postgres__Host: app-orchestrator-postgres
       Postgres__Port: 5432
       Postgres__User: ${ORCHESTRATOR_POSTGRES_USER}
       Postgres__Password: ${ORCHESTRATOR_POSTGRES_PASSWORD}
       Postgres__Database: ${ORCHESTRATOR_POSTGRES_DATABASE}
-      Orchestrator__NetworkTraefik: traefik-proxy
+      Orchestrator__TraefikNetwork: traefik-proxy
       Orchestrator__RootPath: /orchestrator
     volumes:
-      - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${DOCKER_SOCKET_PATH}:/var/run/docker.sock
       - ${VOLUME_BASE_PATH}/orchestrator/server:/orchestrator
       - ${VOLUME_BASE_PATH}/orchestrator/docker-config:/root/.docker
-    depends_on:
-      apporchestrator-postgres:
-        condition: service_healthy
     networks:
       - internal
       - traefik-proxy
+    depends_on:
+      app-orchestrator-postgres:
+        condition: service_healthy
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-proxy"
@@ -89,23 +70,19 @@ services:
       - "traefik.http.routers.${STACK_NAME}-server.tls.certresolver=letsencrypt"
       - "traefik.http.services.${STACK_NAME}-server.loadbalancer.server.port=80"
 
-  # --------------------------------------------------------------------------
-  # App Orchestrator Frontend Client (Vite/React)
-  # --------------------------------------------------------------------------
-  apporchestrator-client:
-    image: ${IMAGE_BASE_PATH}/apporchestrator-client:${ORCHESTRATOR_CLIENT_TAG}
-    restart: always
-    expose:
-      - 80
+  app-orchestrator-client:
+    image: ${IMAGE_BASE_PATH}/app-orchestrator-client:${ORCHESTRATOR_CLIENT_TAG}
+    restart: unless-stopped
     environment:
-      - VITE_API_URL=${PROTOCOL}://${ORCHESTRATOR_SERVER_HOSTNAME}
-      - VITE_MOUNT_PATH=${MOUNT_ROUTE}
-      - VITE_KEYCLOAK_AUTHORITY=${PROTOCOL}://${KEYCLOAK_SERVER_HOSTNAME}/realms/${KEYCLOAK_REALM}
-      - VITE_KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_CLIENT_ID}
-    depends_on:
-      - apporchestrator-server
+      VITE_API_URL: ${PROTOCOL}://${ORCHESTRATOR_SERVER_HOSTNAME}
+      VITE_MOUNT_PATH: ${MOUNT_ROUTE}
+      VITE_KEYCLOAK_AUTHORITY: ${PROTOCOL}://${KEYCLOAK_SERVER_HOSTNAME}/realms/${KEYCLOAK_REALM}
+      VITE_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_CLIENT_ID}
     networks:
       - traefik-proxy
+    depends_on:
+      app-orchestrator-server:
+        condition: service_started
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-proxy"
@@ -114,13 +91,9 @@ services:
       - "traefik.http.routers.${STACK_NAME}-client.tls.certresolver=letsencrypt"
       - "traefik.http.services.${STACK_NAME}-client.loadbalancer.server.port=80"
 
-# ============================================================================
-# NETWORKS
-# ============================================================================
 networks:
-  # Internal network for service-to-service communication
   internal:
-  # External network for Traefik reverse proxy (production only)
+  # External network of the Traefik reverse proxy (the local override makes it internal).
   traefik-proxy:
     name: ${TRAEFIK_NETWORK}
     external: true

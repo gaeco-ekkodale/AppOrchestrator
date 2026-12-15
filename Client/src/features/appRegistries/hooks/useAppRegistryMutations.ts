@@ -34,7 +34,7 @@ export function useCreateAppRegistryMutation(
       onSuccess?.(data);
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Erstellen"), "error"),
+      showToast(getApiErrorMessage(err, "Create failed"), "error"),
   });
 }
 
@@ -54,7 +54,7 @@ export function useUpdateAppRegistryMutation(
       onSuccess?.(data);
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Aktualisieren"), "error"),
+      showToast(getApiErrorMessage(err, "Update failed"), "error"),
   });
 }
 
@@ -65,11 +65,11 @@ export function useDeleteAppRegistryMutation(onSuccess?: () => void) {
   return useMutation({
     mutationFn: (id: string) => AppRegistriesService.deleteAppRegistry(id),
     onSuccess: () => {
-      showToast("Registry gelöscht", "success");
+      showToast("Registry deleted", "success");
       queryClient.invalidateQueries({ queryKey: registriesQueryKeys.all });
       onSuccess?.();
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Löschen"), "error"),
+      showToast(getApiErrorMessage(err, "Delete failed"), "error"),
   });
 }

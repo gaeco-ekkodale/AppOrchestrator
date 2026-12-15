@@ -21,6 +21,14 @@ export interface AppWithSchema {
 
 /**
  * Loads env schemas for all apps in parallel using useQueries (safe for dynamic arrays).
+ *
+ * Every app that answered contributes its schema, whatever the others did. Withholding all
+ * of them because one is still loading or failed is what made deployments go out with no
+ * environment at all: the caller builds each stack's env from this map, and an app missing
+ * from it silently deploys with nothing but the values typed in by hand.
+ *
+ * `failedPackageIds` is there so the caller can say which app it is instead of quietly
+ * deploying a half-configured stack.
  */
 export function useMergedEnvSchemas(apps: AppWithSchema[]) {
   const results = useQueries({
@@ -38,15 +46,21 @@ export function useMergedEnvSchemas(apps: AppWithSchema[]) {
     : null;
 
   const schemas: Record<string, { schema: EnvSchemaField[]; packageId: string }> = {};
-  if (!isLoading && !errorResult) {
-    results.forEach((r, idx) => {
-      const app = apps[idx];
-      schemas[app.packageId] = {
-        schema: (r.data as EnvSchemaField[] | undefined) ?? [],
-        packageId: app.packageId,
-      };
-    });
-  }
+  const failedPackageIds: string[] = [];
 
-  return { schemas, isLoading, error };
+  results.forEach((r, idx) => {
+    const app = apps[idx];
+    if (r.error) {
+      if (!failedPackageIds.includes(app.packageId)) failedPackageIds.push(app.packageId);
+      return;
+    }
+    if (r.isLoading) return;
+
+    schemas[app.packageId] = {
+      schema: r.data?.fields ?? [],
+      packageId: app.packageId,
+    };
+  });
+
+  return { schemas, isLoading, error, failedPackageIds };
 }

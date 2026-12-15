@@ -19,6 +19,7 @@ import * as jsYaml from "js-yaml";
 import { request } from "@/api/orchestrator/core/request";
 import { OpenAPI } from "@/api/orchestrator/core/OpenAPI";
 import type { AppRegistryDTO } from "@/api/orchestrator";
+import { EMPTY_ENV_SCHEMA, parseEnvSchema, type EnvSchema } from "./envSchema";
 
 // ─── Registry DTO Types ───────────────────────────────────────────────────────
 // The Orchestrator proxy returns the same JSON shape as the Registry API.
@@ -57,17 +58,9 @@ export interface ApplicationVersionDTO {
   packageFiles?: PackageFileDTO[];
 }
 
-// ─── Env Schema Types ────────────────────────────────────────────────────────
+// ─── Env Schema ──────────────────────────────────────────────────────────────
 
-export interface EnvSchemaField {
-  name: string;
-  label: string;
-  description?: string;
-  type: "text" | "password" | "select" | "boolean";
-  required?: boolean;
-  default?: string;
-  options?: string[];
-}
+export type { EnvSchema, EnvSchemaField, EnvGroup, EnvOption, EnvFieldType } from "./envSchema";
 
 export type AppWithRegistry = ApplicationDTO & {
   registryId: string;
@@ -139,7 +132,7 @@ export async function fetchEnvSchema(
   registryId: string,
   packageId: string,
   version: string,
-): Promise<EnvSchemaField[]> {
+): Promise<EnvSchema> {
   const token =
     typeof OpenAPI.TOKEN === "function"
       ? await OpenAPI.TOKEN({} as Parameters<typeof OpenAPI.TOKEN>[0])
@@ -152,11 +145,17 @@ export async function fetchEnvSchema(
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
+  // A package without an .env.schema.yaml has no variables to pre-fill. That is a perfectly
+  // valid package, not a failure - and treating it as one used to cost the whole deployment
+  // its environment, because the caller drops every schema when one of them errors.
+  if (response.status === 404) {
+    return EMPTY_ENV_SCHEMA;
+  }
+
   if (!response.ok) {
     throw new Error(`Schema-Fetch fehlgeschlagen: ${response.status}`);
   }
 
   const text = await response.text();
-  const parsed = jsYaml.load(text) as { envSchema?: EnvSchemaField[] };
-  return parsed?.envSchema ?? [];
+  return parseEnvSchema(jsYaml.load(text));
 }

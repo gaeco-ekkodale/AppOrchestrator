@@ -54,7 +54,12 @@ function ContainerRegistriesPage() {
       <Paper sx={{px: 3, py: 2, mb: 3, borderRadius: 2}}>
         <Box sx={{display: "flex", alignItems: "center", gap: 1.5}}>
           <DnsIcon color="primary" />
-          <Typography variant="h5" fontWeight="bold" sx={{flexGrow: 1}}>
+          <Typography
+            variant="h5"
+            sx={{
+              fontWeight: "bold",
+              flexGrow: 1
+            }}>
             Container-Registries
           </Typography>
           <Chip label={containerRegistries.length} size="small" color="primary" sx={{mr: 1}} />
@@ -66,25 +71,32 @@ function ContainerRegistriesPage() {
             startIcon={<AddIcon />}
             size="small"
           >
-            Registry hinzufügen
+            Add registry
           </Button>
         </Box>
       </Paper>
 
       {error && (
         <Alert severity="error" sx={{mb: 3}}>
-          Fehler beim Laden der Container-Registries
+          The container registries could not be loaded
         </Alert>
       )}
 
       {containerRegistries.length === 0 ? (
         <Paper sx={{p: 6, textAlign: "center"}}>
           <DnsIcon sx={{fontSize: 64, color: "text.secondary", mb: 2}} />
-          <Typography variant="h6" color="text.secondary" gutterBottom>
-            Keine Container-Registries konfiguriert
+          <Typography variant="h6" gutterBottom sx={{
+            color: "text.secondary"
+          }}>
+            No container registries configured
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{mb: 3}}>
-            Füge eine Registry hinzu, um private Docker-Images zu pullen.
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 3
+            }}>
+            Add a registry to pull private Docker images.
           </Typography>
           <Button
             component={Link}
@@ -92,7 +104,7 @@ function ContainerRegistriesPage() {
             variant="contained"
             startIcon={<AddIcon />}
           >
-            Erste Registry hinzufügen
+            Add your first registry
           </Button>
         </Paper>
       ) : (
@@ -108,18 +120,24 @@ function ContainerRegistriesPage() {
                 }}
               >
                 <CardContent sx={{flexGrow: 1}}>
-                  <Typography variant="h6" fontWeight="bold" gutterBottom>
+                  <Typography variant="h6" gutterBottom sx={{
+                    fontWeight: "bold"
+                  }}>
                     {registry.name}
                   </Typography>
                   <Typography
                     variant="body2"
-                    color="text.secondary"
-                    sx={{wordBreak: "break-all", mb: 2}}
-                  >
+                    sx={{
+                      color: "text.secondary",
+                      wordBreak: "break-all",
+                      mb: 2
+                    }}>
                     {registry.serverAddress}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Hinzugefügt:{" "}
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
+                    Added:{" "}
                     {registry.createdAt
                       ? new Date(registry.createdAt).toLocaleDateString("de-DE")
                       : "–"}
@@ -134,7 +152,7 @@ function ContainerRegistriesPage() {
                       navigate(createRoute(`/container-registries/${registry.id}/edit`))
                     }
                   >
-                    Bearbeiten
+                    Edit
                   </Button>
                   <Button
                     size="small"
@@ -149,7 +167,7 @@ function ContainerRegistriesPage() {
                       })
                     }
                   >
-                    Löschen
+                    Delete
                   </Button>
                 </CardActions>
               </Card>

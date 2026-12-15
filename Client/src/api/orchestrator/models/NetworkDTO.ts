@@ -12,6 +12,8 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { BackupInterval } from './BackupInterval';
+import type { EnvironmentNoticeDTO } from './EnvironmentNoticeDTO';
 import type { EnvironmentVariableDTO } from './EnvironmentVariableDTO';
 import type { NetworkStackSummary } from './NetworkStackSummary';
 export type NetworkDTO = {
@@ -20,6 +22,12 @@ export type NetworkDTO = {
     updatedAt?: string;
     environmentVariables?: Array<EnvironmentVariableDTO>;
     allowedVersionSuffixes?: Array<string>;
+    allowPreReleases?: boolean;
+    requireFixedImageTags?: boolean;
+    allowDowngrade?: boolean;
+    backupInterval?: BackupInterval;
+    backupTimeUtc?: string;
     stacks?: Array<NetworkStackSummary>;
+    notices?: Array<EnvironmentNoticeDTO>;
 };
 

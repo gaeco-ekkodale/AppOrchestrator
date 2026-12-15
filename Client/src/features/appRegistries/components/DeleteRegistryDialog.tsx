@@ -34,16 +34,16 @@ export function DeleteRegistryDialog({
 }: Props) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Registry löschen</DialogTitle>
+      <DialogTitle>Delete registry</DialogTitle>
       <DialogContent>
         <DialogContentText>
-          Möchtest du die Registry <strong>{registryName}</strong> wirklich
-          löschen? Alle zugehörigen Stacks bleiben erhalten.
+          Really delete the registry <strong>{registryName}</strong>? Every stack
+          that came from it stays.
         </DialogContentText>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={loading}>
-          Abbrechen
+          Cancel
         </Button>
         <Button
           onClick={onConfirm}
@@ -51,7 +51,7 @@ export function DeleteRegistryDialog({
           variant="contained"
           disabled={loading}
         >
-          Löschen
+          Delete
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -32,8 +32,8 @@ export function DeployStackForm({networks}: DeployStackFormProps) {
   const navigate = useNavigate();
   const [mode, setMode] = useState<DeployMode>("registry");
 
-  const deployCustomMutation = useCreateCustomStackMutation((data) => {
-    navigate(createRoute(`/stacks/${data.dockerProjectName}`));
+  const deployCustomMutation = useCreateCustomStackMutation((operation) => {
+    navigate(createRoute(`/stacks/${operation.projectName}`));
   });
 
   const noEnvironments = networks.length === 0;
@@ -47,7 +47,7 @@ export function DeployStackForm({networks}: DeployStackFormProps) {
       >
         <Tab
           value="registry"
-          label="Aus App-Registry"
+          label="From app registry"
           icon={<StorefrontIcon fontSize="small" />}
           iconPosition="start"
         />
@@ -79,11 +79,18 @@ export function DeployStackForm({networks}: DeployStackFormProps) {
           >
             <StorefrontIcon sx={{fontSize: 48, color: "text.secondary"}} />
             <Box>
-              <Typography variant="h6" fontWeight="bold" gutterBottom>
-                Apps aus dem App Store deployen
+              <Typography variant="h6" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
+                Deploy apps from the app store
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{maxWidth: 400}}>
-                Wechsle in den App Store, wähle eine App aus und deploye sie direkt von dort aus.
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  maxWidth: 400
+                }}>
+                Switch to the app store, pick an app and deploy it straight from there.
               </Typography>
             </Box>
             <Button
@@ -93,7 +100,7 @@ export function DeployStackForm({networks}: DeployStackFormProps) {
               startIcon={<StorefrontIcon />}
               endIcon={<OpenInNewIcon fontSize="small" />}
             >
-              Zum App Store
+              Go to the app store
             </Button>
           </Box>
         )}

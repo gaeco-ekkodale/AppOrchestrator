@@ -23,8 +23,8 @@ import {
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import { EnvEditor } from "./EnvEditor";
 import type { EnvEntry } from "./EnvEditor";
+import { toEnvConfig } from "../envConfig";
 import { createRoute } from "@/utils/routing";
-import { mergeNetworkSharedVariables } from "@/features/networks/sharedVariables";
 
 interface DeployRegistryFormProps {
   networks: any[];
@@ -65,32 +65,21 @@ export function DeployRegistryForm({
     stackName.trim() && registryId && packageId.trim() && networkName;
 
   const handleSubmit = () => {
-    const explicitEnv =
-      envEntries.length > 0
-        ? Object.fromEntries(
-            envEntries
-              .filter(({ key }) => key.trim())
-              .map(({ key, value }) => [key.trim(), value]),
-          )
-        : {};
-
     onSubmit({
       stackName,
       registryId,
       packageId,
       version,
-      envConfig: mergeNetworkSharedVariables(
-        networkName,
-        explicitEnv,
-        networks,
-      ),
+      envConfig: toEnvConfig(envEntries),
       networkName,
     });
   };
 
   return (
     <>
-      <Typography variant="h6" fontWeight="bold" gutterBottom>
+      <Typography variant="h6" gutterBottom sx={{
+        fontWeight: "bold"
+      }}>
         Stack-Konfiguration
       </Typography>
       <Divider sx={{ mb: 3 }} />
@@ -106,12 +95,12 @@ export function DeployRegistryForm({
               size="small"
               color="inherit"
             >
-              Erstellen
+              Create
             </Button>
           }
         >
-          Zuerst ein Environment erstellen, bevor ein Stack deployed werden
-          kann.
+          Create an environment first — a stack cannot be deployed without
+          one.
         </Alert>
       )}
 
@@ -122,7 +111,7 @@ export function DeployRegistryForm({
           onChange={(e) => setStackName(e.target.value)}
           fullWidth
           required
-          helperText="Eindeutiger Name für diesen Stack"
+          helperText="A name unique to this stack"
         />
         <TextField
           select
@@ -132,7 +121,7 @@ export function DeployRegistryForm({
           fullWidth
           required
           disabled={noEnvironments}
-          helperText="Netzwerk, dem dieser Stack beitreten soll"
+          helperText="The network this stack joins"
         >
           {networks.map((n) => (
             <MenuItem key={n.name} value={n.name ?? ""}>
@@ -147,10 +136,10 @@ export function DeployRegistryForm({
           onChange={(e) => setRegistryId(e.target.value)}
           fullWidth
           required
-          helperText="Registry, aus der das Package bezogen wird"
+          helperText="The registry the package is fetched from"
         >
           {registries.length === 0 && (
-            <MenuItem disabled>Keine Registries verfügbar</MenuItem>
+            <MenuItem disabled>No registries available</MenuItem>
           )}
           {registries.map((reg) => (
             <MenuItem key={reg.id} value={reg.id}>
@@ -164,14 +153,14 @@ export function DeployRegistryForm({
           onChange={(e) => setPackageId(e.target.value)}
           fullWidth
           required
-          helperText="ID des zu deployenden Packages in der Registry"
+          helperText="ID of the package to deploy, as it is known in the registry"
         />
         <TextField
           label="Version"
           value={version}
           onChange={(e) => setVersion(e.target.value)}
           fullWidth
-          helperText="Optional – leer lassen für die neueste Version"
+          helperText="Optional — leave empty for the latest version"
         />
       </Box>
 
@@ -179,12 +168,12 @@ export function DeployRegistryForm({
       <EnvEditor
         entries={envEntries}
         onChange={setEnvEntries}
-        emptyLabel="Optional – Klicke auf + um Variablen hinzuzufügen."
+        emptyLabel="Optional — use + to add variables."
       />
 
       {isError && (
         <Alert severity="error" sx={{ mt: 2 }}>
-          Fehler beim Deployen. Bitte Eingaben prüfen.
+          The deployment failed. Check your input.
         </Alert>
       )}
 
@@ -197,7 +186,7 @@ export function DeployRegistryForm({
         }}
       >
         <Button component={Link} to={createRoute("/stacks")} variant="outlined">
-          Abbrechen
+          Cancel
         </Button>
         <Button
           variant="contained"
@@ -211,7 +200,7 @@ export function DeployRegistryForm({
           onClick={handleSubmit}
           disabled={!isRegistryValid || isPending}
         >
-          Deployen
+          Deploy
         </Button>
       </Box>
     </>

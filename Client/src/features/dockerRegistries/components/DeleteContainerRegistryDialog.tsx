@@ -39,13 +39,13 @@ export function DeleteContainerRegistryDialog({
       <DialogTitle>Container-Registry entfernen</DialogTitle>
       <DialogContent>
         <DialogContentText>
-          Möchtest du <strong>{registryName}</strong> ({serverAddress}) wirklich
-          entfernen? Docker wird automatisch ausgeloggt.
+          Really remove <strong>{registryName}</strong> ({serverAddress})? Docker is
+          logged out automatically.
         </DialogContentText>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={loading}>
-          Abbrechen
+          Cancel
         </Button>
         <Button
           onClick={onConfirm}
@@ -53,7 +53,7 @@ export function DeleteContainerRegistryDialog({
           variant="contained"
           disabled={loading}
         >
-          {loading ? "Wird entfernt…" : "Entfernen"}
+          {loading ? "Removing…" : "Remove"}
         </Button>
       </DialogActions>
     </Dialog>

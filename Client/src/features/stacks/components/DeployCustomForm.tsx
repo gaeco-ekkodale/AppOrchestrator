@@ -26,8 +26,8 @@ import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import Editor from "@monaco-editor/react";
 import {EnvEditor} from "./EnvEditor";
 import type {EnvEntry} from "./EnvEditor";
+import {toEnvConfig} from "../envConfig";
 import {createRoute} from "@/utils/routing";
-import {mergeNetworkSharedVariables} from "@/features/networks/sharedVariables";
 
 interface DeployCustomFormProps {
   networks: any[];
@@ -58,26 +58,19 @@ export function DeployCustomForm({
   const isCustomValid = customStackName.trim() && composeContent.trim() && customNetworkName;
 
   const handleSubmit = () => {
-    const explicitEnv =
-      customEnvEntries.length > 0
-        ? Object.fromEntries(
-            customEnvEntries
-              .filter(({key}) => key.trim())
-              .map(({key, value}) => [key.trim(), value]),
-          )
-        : {};
-
     onSubmit({
       stackName: customStackName,
       composeContent,
-      envConfig: mergeNetworkSharedVariables(customNetworkName, explicitEnv, networks),
+      envConfig: toEnvConfig(customEnvEntries),
       networkName: customNetworkName,
     });
   };
 
   return (
     <>
-      <Typography variant="h6" fontWeight="bold" gutterBottom>
+      <Typography variant="h6" gutterBottom sx={{
+        fontWeight: "bold"
+      }}>
         Custom Stack
       </Typography>
       <Divider sx={{mb: 3}} />
@@ -88,11 +81,11 @@ export function DeployCustomForm({
           sx={{mb: 3}}
           action={
             <Button component={Link} to={createRoute("/environments")} size="small" color="inherit">
-              Erstellen
+              Create
             </Button>
           }
         >
-          Zuerst ein Environment erstellen, bevor ein Stack deployed werden kann.
+          Create an environment first — a stack cannot be deployed without one.
         </Alert>
       )}
 
@@ -103,7 +96,7 @@ export function DeployCustomForm({
           onChange={(e) => setCustomStackName(e.target.value)}
           fullWidth
           required
-          helperText="Eindeutiger Name für diesen Stack"
+          helperText="A name unique to this stack"
         />
         <TextField
           select
@@ -113,7 +106,7 @@ export function DeployCustomForm({
           fullWidth
           required
           disabled={noEnvironments}
-          helperText="Netzwerk, dem dieser Stack beitreten soll"
+          helperText="The network this stack joins"
         >
           {networks.map((n) => (
             <MenuItem key={n.name} value={n.name ?? ""}>
@@ -124,7 +117,7 @@ export function DeployCustomForm({
 
         <Alert severity="info">
           <Typography variant="subtitle2" sx={{mb: 1}}>
-            Verfügbare Variablen
+            Available variables
           </Typography>
           <Box
             component="table"
@@ -146,21 +139,21 @@ export function DeployCustomForm({
               <tr>
                 <td>STACK_NAME</td>
                 <td>
-                  Eindeutiger Projektname – setzt sich aus Stack-Name und Environment zusammen
+                  Unique project name — made up of the stack name and the environment
                 </td>
               </tr>
               <tr>
                 <td>ENVIRONMENT_NETWORK</td>
-                <td>Netzwerkname der gewählten Environment</td>
+                <td>Network name of the chosen environment</td>
               </tr>
               <tr>
                 <td>TRAEFIK_NETWORK</td>
-                <td>Globales Traefik-Netzwerk für Reverse-Proxy-Anbindung</td>
+                <td>The global Traefik network, for hooking into the reverse proxy</td>
               </tr>
               <tr>
                 <td>VOLUME_BASE_PATH</td>
                 <td>
-                  Basispfad für Host-Volumes – z.&nbsp;B.{" "}
+                  Base path for host volumes — e.&nbsp;g.{" "}
                   <code>{"${VOLUME_BASE_PATH}/data:/data"}</code>
                 </td>
               </tr>
@@ -204,7 +197,7 @@ export function DeployCustomForm({
               }}
             />
           </Box>
-          <FormHelperText>Füge hier den Inhalt deiner docker-compose.yml ein</FormHelperText>
+          <FormHelperText>Paste the contents of your docker-compose.yml here</FormHelperText>
         </Box>
       </Box>
 
@@ -212,12 +205,12 @@ export function DeployCustomForm({
       <EnvEditor
         entries={customEnvEntries}
         onChange={setCustomEnvEntries}
-        emptyLabel="Optional – Klicke auf + um .env-Variablen hinzuzufügen."
+        emptyLabel="Optional — use + to add .env variables."
       />
 
       {isError && (
         <Alert severity="error" sx={{mt: 2}}>
-          Fehler beim Deployen. Bitte Compose-Inhalt prüfen.
+          The deployment failed. Check the compose content.
         </Alert>
       )}
 
@@ -230,7 +223,7 @@ export function DeployCustomForm({
         }}
       >
         <Button component={Link} to={createRoute("/stacks")} variant="outlined">
-          Abbrechen
+          Cancel
         </Button>
         <Button
           variant="contained"
@@ -240,7 +233,7 @@ export function DeployCustomForm({
           onClick={handleSubmit}
           disabled={!isCustomValid || isPending}
         >
-          Deployen
+          Deploy
         </Button>
       </Box>
     </>

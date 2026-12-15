@@ -20,38 +20,29 @@ import {
 interface Props {
   open: boolean;
   stackName?: string;
-  loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
 
-export function DeleteStackDialog({
-  open,
-  stackName,
-  loading,
-  onConfirm,
-  onClose,
-}: Props) {
+/**
+ * Confirmation for deleting a stack. There is no pending state: deletion is queued on the
+ * server, so the dialog closes on confirm and the stack disappears from the overview while
+ * the containers are still coming down.
+ */
+export function DeleteStackDialog({open, stackName, onConfirm, onClose}: Props) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Stack löschen</DialogTitle>
+      <DialogTitle>Delete stack</DialogTitle>
       <DialogContent>
         <DialogContentText>
-          Möchtest du den Stack <strong>{stackName}</strong> wirklich löschen?
-          Dies stoppt alle Container und entfernt alle Daten unwiderruflich.
+          Really delete the stack <strong>{stackName}</strong>? This stops every
+          container and removes all its data for good.
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={loading}>
-          Abbrechen
-        </Button>
-        <Button
-          onClick={onConfirm}
-          color="error"
-          variant="contained"
-          disabled={loading}
-        >
-          Löschen
+        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onConfirm} color="error" variant="contained">
+          Delete
         </Button>
       </DialogActions>
     </Dialog>

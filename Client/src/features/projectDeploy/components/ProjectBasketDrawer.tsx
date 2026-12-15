@@ -22,7 +22,7 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import { useProjectBasket } from "../context/ProjectBasketContext";
 import { AppIcon } from "@/features/store/components/AppIcon";
 import { createRoute } from "@/utils/routing";
@@ -58,10 +58,15 @@ export function ProjectBasketDrawer() {
         }}
       >
         <ShoppingCartIcon fontSize="small" />
-        <Typography variant="subtitle2" fontWeight="bold" sx={{ flex: 1 }}>
+        <Typography
+          variant="subtitle2"
+          sx={{
+            fontWeight: "bold",
+            flex: 1
+          }}>
           Deployment ({apps.length})
         </Typography>
-        <Tooltip title="Alle entfernen">
+        <Tooltip title="Remove all">
           <IconButton size="small" onClick={clear} sx={{ color: "inherit" }}>
             <DeleteOutlineIcon fontSize="small" />
           </IconButton>
@@ -85,7 +90,9 @@ export function ProjectBasketDrawer() {
           >
             <AppIcon name={app.name} iconUrl={app.iconUrl} size={28} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="body2" noWrap fontWeight="medium">
+              <Typography variant="body2" noWrap sx={{
+                fontWeight: "medium"
+              }}>
                 {app.name}
               </Typography>
               <Chip
@@ -112,7 +119,7 @@ export function ProjectBasketDrawer() {
           startIcon={<CloudUploadIcon />}
           onClick={() => navigate(createRoute("/store/project-deploy"))}
         >
-          Konfigurieren & Deployen
+          Configure & deploy
         </Button>
       </Box>
     </Paper>

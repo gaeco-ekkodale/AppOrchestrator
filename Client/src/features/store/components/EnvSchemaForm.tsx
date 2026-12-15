@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -26,65 +26,55 @@ import {
   Typography,
 } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import LinkIcon from "@mui/icons-material/Link";
 import AddLinkIcon from "@mui/icons-material/AddLink";
 import DataObjectIcon from "@mui/icons-material/DataObject";
 import { useEnvSchema } from "@/features/registryClient/hooks/useEnvSchema";
-import type { EnvSchemaField } from "@/features/registryClient/registryApiClient";
+import {
+  envFieldError,
+  groupEnvFields,
+  isAdvancedField,
+  isEnvFieldMissing,
+  type EnvSchemaField,
+  type EnvValueSources,
+} from "@/features/registryClient/envSchema";
 import { useAddSharedVariable } from "@/features/networks/hooks/useAddSharedVariable";
-import type { NetworkSharedVariable } from "@/features/networks/sharedVariables";
+import {
+  providedSharedNames,
+  type NetworkSharedVariable,
+} from "@/features/networks/sharedVariables";
+import { EnvFieldInput } from "./EnvFieldInput";
 
-// ─── Password field ───────────────────────────────────────────────────────────
-function PasswordField({
-  value,
-  onChange,
-  label,
-  helperText,
-  required,
-  extraAdornment,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  label: string;
-  helperText?: string;
-  required?: boolean;
-  extraAdornment?: ReactNode;
-}) {
-  const [show, setShow] = useState(false);
-  return (
-    <TextField
-      label={label}
-      type={show ? "text" : "password"}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      required={required}
-      helperText={helperText}
-      fullWidth
-      slotProps={{
-        input: {
-          endAdornment: (
-            <InputAdornment position="end">
-              <IconButton
-                size="small"
-                onClick={() => setShow((s) => !s)}
-                edge="end"
-                aria-label={show ? "Passwort ausblenden" : "Passwort anzeigen"}
-              >
-                {show ? (
-                  <VisibilityOffIcon fontSize="small" />
-                ) : (
-                  <VisibilityIcon fontSize="small" />
-                )}
-              </IconButton>
-              {extraAdornment}
-            </InputAdornment>
-          ),
-        },
-      }}
-    />
-  );
+/** Help text below a field: its description, then where a value comes from when it stays empty. */
+function envFieldHelp(field: EnvSchemaField, value: string, secretStored: boolean): string | undefined {
+  const hint = secretStored
+    ? "Ein Wert ist gespeichert; leer lassen, um ihn zu behalten."
+    : value
+      ? undefined
+      : field.generate
+        ? "Wird beim ersten Deployment erzeugt, wenn leer."
+        : field.default
+          ? `Leer lassen für den Standardwert ${field.default}.`
+          : undefined;
+  return [field.description, hint].filter(Boolean).join(" ") || undefined;
+}
+
+/** Help text of a field the environment provides, and what happens to the stack's own value. */
+function sharedFieldHelp(
+  field: EnvSchemaField,
+  networkName: string | undefined,
+  ownValue: string | undefined,
+  ownSecret: boolean,
+): string {
+  const from = networkName
+    ? `Kommt aus der geteilten Variable der Umgebung „${networkName}“.`
+    : "Kommt aus den geteilten Variablen der Umgebung.";
+  const overridden = ownSecret
+    ? " Das gespeicherte Secret des Stacks wird überschrieben."
+    : ownValue
+      ? ` Der eigene Wert des Stacks (${ownValue}) wird überschrieben.`
+      : "";
+  return [field.description, from + overridden].filter(Boolean).join(" ");
 }
 
 // ─── Single schema field ──────────────────────────────────────────────────────
@@ -94,6 +84,8 @@ function SchemaField({
   onChange,
   sharedValue,
   showVarNames,
+  sources,
+  networkName,
   onShare,
   shareHint,
 }: {
@@ -102,16 +94,41 @@ function SchemaField({
   onChange: (v: string) => void;
   sharedValue?: string;
   showVarNames: boolean;
-  /** Set in expert mode: promotes this field to a shared variable of the environment. */
+  sources: EnvValueSources;
+  networkName?: string;
+  /** Set in the expert view: promotes this field to a shared variable of the environment. */
   onShare?: () => void;
   /** Tooltip for the share button; when set without onShare the button is disabled. */
   shareHint?: string;
 }) {
-  const isShared = sharedValue !== undefined;
-  const displayValue = isShared ? sharedValue : value;
   const label = showVarNames ? field.name : field.label || field.name;
-  const sharedHelperText =
-    "Wird automatisch aus den Shared-Variablen des Environments übernommen";
+
+  if (sharedValue !== undefined)
+    return (
+      <TextField
+        label={label}
+        value={sharedValue}
+        helperText={sharedFieldHelp(
+          field,
+          networkName,
+          sources.stored?.[field.name],
+          !!sources.storedSecrets?.has(field.name),
+        )}
+        fullWidth
+        disabled
+        slotProps={{
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <Tooltip title="Geteilte Variable der Umgebung">
+                  <LinkIcon fontSize="small" color="primary" />
+                </Tooltip>
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+    );
 
   const shareButton = shareHint ? (
     <Tooltip title={shareHint}>
@@ -122,7 +139,7 @@ function SchemaField({
           color="primary"
           onClick={onShare}
           disabled={!onShare}
-          aria-label="Zu den geteilten Variablen hinzufügen"
+          aria-label="Add to the shared variables"
         >
           <AddLinkIcon fontSize="small" />
         </IconButton>
@@ -130,41 +147,29 @@ function SchemaField({
     </Tooltip>
   ) : undefined;
 
-  if (field.type === "password" && !isShared)
-    return (
-      <PasswordField
-        label={label}
-        value={value}
-        onChange={onChange}
-        required={field.required}
-        helperText={field.description}
-        extraAdornment={shareButton}
-      />
-    );
-
-  const endAdornment = isShared ? (
-    <InputAdornment position="end">
-      <Tooltip title="Shared Variable aus dem Environment">
-        <LinkIcon fontSize="small" color="primary" />
-      </Tooltip>
-    </InputAdornment>
-  ) : shareButton ? (
-    <InputAdornment position="end">{shareButton}</InputAdornment>
-  ) : undefined;
+  const secretStored = field.secret && !value && !!sources.storedSecrets?.has(field.name);
 
   return (
-    <TextField
+    <EnvFieldInput
+      field={field}
+      value={value}
+      onChange={onChange}
       label={label}
-      type="text"
-      value={displayValue}
-      onChange={(e) => onChange(e.target.value)}
-      required={!isShared && field.required}
-      helperText={isShared ? sharedHelperText : field.description}
-      fullWidth
-      disabled={isShared}
-      slotProps={endAdornment ? {input: {endAdornment}} : undefined}
+      error={envFieldError(field, value, sources)}
+      helperText={envFieldHelp(field, value, secretStored)}
+      required={isRequiredMarker(field, sources)}
+      placeholder={secretStored ? "••••••••" : undefined}
+      adornment={shareButton}
     />
   );
+}
+
+/**
+ * The asterisk: a value has to be entered, because nothing else provides one - no default, no
+ * generated value, no stored secret, no shared variable of the environment.
+ */
+function isRequiredMarker(field: EnvSchemaField, sources: EnvValueSources): boolean {
+  return isEnvFieldMissing(field, "", sources);
 }
 
 // ─── Public component ─────────────────────────────────────────────────────────
@@ -177,9 +182,13 @@ export interface EnvSchemaFormProps {
   sharedVariables?: NetworkSharedVariable[];
   /**
    * Environment the stack is deployed to. Enables promoting single variables to that
-   * environment's shared variables while the variable names are shown (expert mode).
+   * environment's shared variables in the expert view.
    */
   networkName?: string;
+  /** Secrets the stack already has; their fields may stay empty to keep them. */
+  storedSecrets?: string[];
+  /** Values the stack already has; an unchanged generated value is not checked again. */
+  storedValues?: Record<string, string>;
 }
 
 export function EnvSchemaForm({
@@ -190,13 +199,26 @@ export function EnvSchemaForm({
   onChange,
   sharedVariables = [],
   networkName,
+  storedSecrets,
+  storedValues,
 }: EnvSchemaFormProps) {
+  // A shared secret is shown masked: the server never returns its value. An empty plain
+  // variable provides nothing, so its field stays the stack's own.
+  const provided = providedSharedNames(sharedVariables);
   const sharedMap = Object.fromEntries(
-    sharedVariables.map(({ key, value }) => [key, value]),
+    sharedVariables
+      .filter(({ key }) => provided.has(key))
+      .map(({ key, value, isSecret }) => [key, isSecret ? "••••••••" : value]),
   );
-  const [showVarNames, setShowVarNames] = useState(false);
+  const sources: EnvValueSources = {
+    shared: provided,
+    storedSecrets: new Set(storedSecrets),
+    stored: storedValues,
+  };
+  // The expert view shows variable names, advanced fields and the share buttons.
+  const [expert, setExpert] = useState(false);
   const [shareTarget, setShareTarget] = useState<EnvSchemaField | null>(null);
-  const { schema, isLoading, error } = useEnvSchema(
+  const { schema, groups, isLoading, error } = useEnvSchema(
     registryId,
     packageId,
     version,
@@ -216,7 +238,11 @@ export function EnvSchemaForm({
             // Shared fields are supplied by the environment. A local value for them would win
             // over the shared one when the env config is merged, so none is kept.
             .filter((f) => sharedMap[f.name] === undefined)
-            .map((f) => [f.name, values[f.name] ?? String(f.default ?? "")]),
+            // A required switch without default starts as off, the value it shows.
+            .map((f) => [
+              f.name,
+              values[f.name] ?? f.default ?? (f.type === "boolean" && f.required ? "false" : ""),
+            ]),
         ),
       );
     }
@@ -224,20 +250,28 @@ export function EnvSchemaForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schema]);
 
+  const sections = useMemo(() => groupEnvFields({ groups, fields: schema }), [groups, schema]);
+  const hidden = expert ? [] : schema.filter((f) => isAdvancedField(f, groups));
+  const hiddenProblems = hidden.filter(
+    (f) =>
+      isEnvFieldMissing(f, values[f.name], sources) ||
+      envFieldError(f, values[f.name], sources) !== undefined,
+  );
+
   const update = (name: string, val: string) =>
     onChange({ ...values, [name]: val });
 
   /** Tooltip for the share button, or undefined when the button shouldn't be rendered. */
   const shareHintFor = (field: EnvSchemaField): string | undefined => {
-    if (!showVarNames || sharedMap[field.name] !== undefined) return undefined;
-    if (!canShare) return "Erst ein Environment auswählen";
-    return `${field.name} zu den geteilten Variablen von "${networkName}" hinzufügen`;
+    if (!expert || sharedMap[field.name] !== undefined) return undefined;
+    if (!canShare) return "Pick an environment first";
+    return `Add ${field.name} to the shared variables of "${networkName}"`;
   };
 
   const confirmShare = () => {
     if (!shareTarget) return;
     const { name } = shareTarget;
-    addSharedVariable(name, values[name] ?? "", () => {
+    addSharedVariable(name, values[name] ?? "", shareTarget.secret, () => {
       // The value now comes from the environment. Dropping the local copy keeps this stack
       // following the shared variable instead of pinning today's value (explicit values win
       // over shared ones when the env config is merged).
@@ -251,19 +285,26 @@ export function EnvSchemaForm({
   return (
     <>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
-        <Typography variant="h6" fontWeight="bold">
-          Konfiguration
+        <Typography variant="h6" sx={{
+          fontWeight: "bold"
+        }}>
+          Configuration
         </Typography>
-        <Tooltip title="Felder aus dem .env.schema.yaml der App-Version">
+        <Tooltip title="Fields from the app version's .env.schema.yaml">
           <InfoOutlinedIcon fontSize="small" sx={{ color: "text.secondary" }} />
         </Tooltip>
         <Tooltip
-          title={showVarNames ? "Labels anzeigen" : "Variablennamen anzeigen"}
+          title={
+            expert
+              ? "Leave the expert view"
+              : "Expert view: variable names and advanced settings"
+          }
         >
           <IconButton
             size="small"
-            onClick={() => setShowVarNames((v) => !v)}
-            color={showVarNames ? "primary" : "default"}
+            onClick={() => setExpert((v) => !v)}
+            color={expert ? "primary" : "default"}
+            aria-pressed={expert}
             sx={{ ml: "auto" }}
           >
             <DataObjectIcon fontSize="small" />
@@ -279,35 +320,89 @@ export function EnvSchemaForm({
 
       {!!error && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Schema konnte nicht geladen werden.
+          The schema could not be loaded.
         </Alert>
       )}
 
       {!isLoading && !error && schema.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Keine Environment-Variablen definiert.
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
+          No environment variables defined.
         </Typography>
       )}
 
       {!isLoading && schema.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          {schema.map((field) => {
-            const shareHint = shareHintFor(field);
+          {sections.map((section) => {
+            const fields = section.fields.filter(
+              (f) => expert || !isAdvancedField(f, groups),
+            );
+            if (fields.length === 0) return null;
             return (
-              <SchemaField
-                key={field.name}
-                field={field}
-                value={values[field.name] ?? ""}
-                onChange={(v) => update(field.name, v)}
-                sharedValue={sharedMap[field.name]}
-                showVarNames={showVarNames}
-                shareHint={shareHint}
-                onShare={
-                  shareHint && canShare ? () => setShareTarget(field) : undefined
-                }
-              />
+              <Fragment key={section.id || "-"}>
+                {section.label && (
+                  <Box sx={{ mt: 1 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>
+                      {section.label}
+                    </Typography>
+                    {section.description && (
+                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                        {section.description}
+                      </Typography>
+                    )}
+                  </Box>
+                )}
+                {fields.map((field) => {
+                  const shareHint = shareHintFor(field);
+                  return (
+                    <SchemaField
+                      key={field.name}
+                      field={field}
+                      value={values[field.name] ?? ""}
+                      onChange={(v) => update(field.name, v)}
+                      sharedValue={sharedMap[field.name]}
+                      showVarNames={expert}
+                      sources={sources}
+                      networkName={networkName}
+                      shareHint={shareHint}
+                      onShare={
+                        shareHint && canShare ? () => setShareTarget(field) : undefined
+                      }
+                    />
+                  );
+                })}
+              </Fragment>
             );
           })}
+
+          {hiddenProblems.length > 0 ? (
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={() => setExpert(true)}>
+                  Show
+                </Button>
+              }
+            >
+              Hidden advanced settings need a valid value:{" "}
+              {hiddenProblems.map((f) => f.label).join(", ")}
+            </Alert>
+          ) : (
+            hidden.length > 0 && (
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {hidden.length === 1
+                  ? "1 advanced setting is hidden."
+                  : `${hidden.length} advanced settings are hidden.`}{" "}
+                <Button size="small" onClick={() => setExpert(true)}>
+                  Show
+                </Button>
+              </Typography>
+            )
+          )}
         </Box>
       )}
 
@@ -317,12 +412,13 @@ export function EnvSchemaForm({
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>Zu den geteilten Variablen hinzufügen</DialogTitle>
+        <DialogTitle>Add to the shared variables</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            <strong>{shareTarget?.name}</strong> wird als geteilte Variable im Environment{" "}
-            <strong>{networkName}</strong> gespeichert und damit an alle Stacks dieses
-            Environments vererbt – wirksam beim nächsten Deploy des jeweiligen Stacks.
+            <strong>{shareTarget?.name}</strong> is stored as a
+            {shareTarget?.secret ? " secret" : ""} shared variable of the environment{" "}
+            <strong>{networkName}</strong>, and from there inherited by every stack
+            in it — taking effect the next time each stack is deployed.
           </DialogContentText>
           <Box
             sx={{
@@ -336,14 +432,14 @@ export function EnvSchemaForm({
             }}
           >
             {shareTarget?.name}=
-            {shareTarget?.type === "password"
+            {shareTarget?.secret
               ? "••••••••"
               : (values[shareTarget?.name ?? ""] ?? "")}
           </Box>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setShareTarget(null)} disabled={isSharing}>
-            Abbrechen
+            Cancel
           </Button>
           <Button
             variant="contained"
@@ -357,23 +453,12 @@ export function EnvSchemaForm({
               )
             }
           >
-            Hinzufügen
+            Add
           </Button>
         </DialogActions>
       </Dialog>
     </>
   );
-}
-
-/** Returns true when all required fields are non-empty. Shared fields are skipped. */
-export function isEnvSchemaValid(
-  schema: EnvSchemaField[],
-  values: Record<string, string>,
-  sharedKeys: Set<string> = new Set(),
-): boolean {
-  return schema
-    .filter((f) => f.required && !sharedKeys.has(f.name))
-    .every((f) => String(values[f.name] ?? "").trim() !== "");
 }
 
 /** Re-export so callers don't need to import the hook separately. */

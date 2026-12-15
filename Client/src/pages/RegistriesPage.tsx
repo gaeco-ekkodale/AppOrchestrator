@@ -54,7 +54,12 @@ function RegistriesPage() {
       <Paper sx={{px: 3, py: 2, mb: 3, borderRadius: 2}}>
         <Box sx={{display: "flex", alignItems: "center", gap: 1.5}}>
           <StorageIcon color="primary" />
-          <Typography variant="h5" fontWeight="bold" sx={{flexGrow: 1}}>
+          <Typography
+            variant="h5"
+            sx={{
+              fontWeight: "bold",
+              flexGrow: 1
+            }}>
             Registries
           </Typography>
           <Chip label={registries.length} size="small" color="primary" sx={{mr: 1}} />
@@ -66,22 +71,24 @@ function RegistriesPage() {
             startIcon={<AddIcon />}
             size="small"
           >
-            Registry hinzufügen
+            Add registry
           </Button>
         </Box>
       </Paper>
 
       {error && (
         <Alert severity="error" sx={{mb: 3}}>
-          Fehler beim Laden der Registries
+          The registries could not be loaded
         </Alert>
       )}
 
       {registries.length === 0 ? (
         <Paper sx={{p: 6, textAlign: "center"}}>
           <StorageIcon sx={{fontSize: 64, color: "text.secondary", mb: 2}} />
-          <Typography variant="h6" color="text.secondary" gutterBottom>
-            Keine Registries vorhanden
+          <Typography variant="h6" gutterBottom sx={{
+            color: "text.secondary"
+          }}>
+            No registries yet
           </Typography>
           <Button
             component={Link}
@@ -90,7 +97,7 @@ function RegistriesPage() {
             startIcon={<AddIcon />}
             sx={{mt: 1}}
           >
-            Erste Registry hinzufügen
+            Add your first registry
           </Button>
         </Paper>
       ) : (
@@ -114,7 +121,9 @@ function RegistriesPage() {
                       mb: 1,
                     }}
                   >
-                    <Typography variant="h6" fontWeight="bold">
+                    <Typography variant="h6" sx={{
+                      fontWeight: "bold"
+                    }}>
                       {registry.name}
                     </Typography>
                     <Chip
@@ -126,13 +135,17 @@ function RegistriesPage() {
                   </Box>
                   <Typography
                     variant="body2"
-                    color="text.secondary"
-                    sx={{wordBreak: "break-all", mb: 2}}
-                  >
+                    sx={{
+                      color: "text.secondary",
+                      wordBreak: "break-all",
+                      mb: 2
+                    }}>
                     {registry.baseUrl}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Erstellt:{" "}
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
+                    Created:{" "}
                     {registry.createdAt
                       ? new Date(registry.createdAt).toLocaleDateString("de-DE")
                       : "–"}
@@ -145,7 +158,7 @@ function RegistriesPage() {
                     variant="outlined"
                     onClick={() => navigate(createRoute(`/registries/${registry.id}/edit`))}
                   >
-                    Bearbeiten
+                    Edit
                   </Button>
                   <Button
                     size="small"
@@ -159,7 +172,7 @@ function RegistriesPage() {
                       })
                     }
                   >
-                    Löschen
+                    Delete
                   </Button>
                 </CardActions>
               </Card>

@@ -16,6 +16,6 @@ export type CreateCustomStackRequest = {
     stackName: string;
     composeContent: string;
     envConfig?: Record<string, string>;
-    networkName?: string | null;
+    networkName: string;
 };
 

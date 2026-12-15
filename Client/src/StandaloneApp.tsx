@@ -14,6 +14,7 @@ import {AuthProvider, useAuth} from "react-oidc-context";
 import {BrowserRouter, Routes, Route, useLocation, Navigate} from "react-router-dom";
 import App from "./App";
 import MockHostNavigation from "./layout/MockHostNavigation";
+import {getMountPath} from "./utils/routing";
 
 // Authentication is on by default. For local bootstrap (bringing the orchestrator up
 // before Keycloak exists) set VITE_AUTH_DISABLED=true to skip the OIDC login gate.
@@ -26,6 +27,9 @@ import MockHostNavigation from "./layout/MockHostNavigation";
 // replaced. A method call (.toLowerCase()) is never constant-folded by esbuild, so the
 // placeholder survives into the bundle and the runtime substitution takes effect.
 const test_with_auth = import.meta.env.VITE_AUTH_DISABLED?.toLowerCase() !== "true";
+
+// "/orchestrator" and "orchestrator" both end up as "/orchestrator" (see getMountPath).
+const mountPath = getMountPath();
 /**
  * StandaloneApp - Entry point for the microfrontend plugin application
  *
@@ -52,7 +56,7 @@ const userManager = new UserManager({
 
   // URL to which the user is redirected after successful login
   // Uses the configured mount path for the plugin
-  redirect_uri: `${window.location.origin}/${import.meta.env.VITE_MOUNT_PATH}`,
+  redirect_uri: `${window.location.origin}${mountPath}`,
 
   // URL to which the user is redirected after logout
   post_logout_redirect_uri: window.location.origin,
@@ -82,7 +86,7 @@ const AuthenticatedApp = () => {
   // Effect to check authentication status
   useEffect(() => {
     // Check if the current path is the protected route
-    const isProtectedRoute = location.pathname.startsWith(`/${import.meta.env.VITE_MOUNT_PATH}`);
+    const isProtectedRoute = location.pathname.startsWith(mountPath);
 
     // If the user is not authenticated and no login attempt has been made yet
     if (
@@ -104,7 +108,7 @@ const AuthenticatedApp = () => {
   return (
     <Routes>
       {/* Root path to redirect to the plugin mount path */}
-      <Route path="/" element={<Navigate to={`/${import.meta.env.VITE_MOUNT_PATH}`} replace />} />
+      <Route path="/" element={<Navigate to={mountPath} replace />} />
 
       {/* 
           Main route for the plugin
@@ -112,13 +116,22 @@ const AuthenticatedApp = () => {
           - The * is important for forwarding all sub-routes
         */}
       <Route
-        path={`/${import.meta.env.VITE_MOUNT_PATH}/*`}
+        path={`${mountPath}/*`}
         element={
           // Render the App only if the user is authenticated and has a token
           (auth.isAuthenticated && auth.user?.access_token) || !test_with_auth ? (
             <MockHostLayout>
               <App />
             </MockHostLayout>
+          ) : auth.error ? (
+            // react-oidc-context keeps sign-in failures in auth.error instead of throwing,
+            // so without this the page would sit on "Authenticating user..." forever
+            <div className="flex justify-center items-center h-64">
+              <div className="text-center">
+                <h2 className="mt-4 text-xl font-semibold">Sign-in failed</h2>
+                <p className="text-gray-500">{auth.error.message}</p>
+              </div>
+            </div>
           ) : (
             // Otherwise show a loading indicator
             <div className="flex justify-center items-center h-64">

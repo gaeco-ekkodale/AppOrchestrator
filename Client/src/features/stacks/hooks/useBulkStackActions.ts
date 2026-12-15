@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -10,27 +10,27 @@
 
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
-import {StacksService} from "@/api/orchestrator";
+import {StackStatus, StacksService, type OperationDTO} from "@/api/orchestrator";
 import {useToast} from "@/features/shared/contexts/ToastContext";
-import {stacksQueryKeys} from "@/features/stacks/queries";
+import {markStackStatus, stacksQueryKeys} from "@/features/stacks/queries";
+import {useFollowOperation} from "@/features/operations/useFollowOperation";
 import {getApiErrorMessage} from "@/utils/errorMessages";
 
 export type BulkStackAction = "start" | "stop" | "restart" | "delete" | "deleteVolumes";
 
 export interface BulkProgress {
   action: BulkStackAction;
-  /** Number of stacks already processed. */
+  /** Number of stacks already finished. */
   done: number;
   total: number;
-  /** Docker project name of the stack currently being processed. */
-  currentId: string;
 }
 
 interface ActionDef {
-  run: (id: string) => Promise<unknown>;
-  /** "3 Stacks wurden …" */
+  /** Starts the action. The caller follows the returned operation to completion. */
+  run: (id: string) => Promise<OperationDTO>;
+  /** "3 stacks were …" */
   doneLabel: string;
-  /** Shown while the action is running: "Stoppe 2 / 5 …" */
+  /** Shown while the action is running: "Stopping … 2 / 5" */
   runningLabel: string;
   errorLabel: string;
 }
@@ -38,38 +38,38 @@ interface ActionDef {
 const ACTIONS: Record<BulkStackAction, ActionDef> = {
   start: {
     run: (id) => StacksService.startStack(id),
-    doneLabel: "gestartet",
-    runningLabel: "Starte",
-    errorLabel: "Fehler beim Starten",
+    doneLabel: "started",
+    runningLabel: "Starting",
+    errorLabel: "Start failed",
   },
   stop: {
     run: (id) => StacksService.stopStack(id),
-    doneLabel: "gestoppt",
-    runningLabel: "Stoppe",
-    errorLabel: "Fehler beim Stoppen",
+    doneLabel: "stopped",
+    runningLabel: "Stopping",
+    errorLabel: "Stop failed",
   },
   restart: {
     run: (id) => StacksService.restartStack(id),
-    doneLabel: "neu gestartet",
-    runningLabel: "Starte neu",
-    errorLabel: "Fehler beim Neustart",
+    doneLabel: "restarted",
+    runningLabel: "Restarting",
+    errorLabel: "Restart failed",
   },
   delete: {
     run: (id) => StacksService.deleteStack(id),
-    doneLabel: "gelöscht",
-    runningLabel: "Lösche",
-    errorLabel: "Fehler beim Löschen",
+    doneLabel: "deleted",
+    runningLabel: "Deleting",
+    errorLabel: "Delete failed",
   },
   deleteVolumes: {
     run: (id) => StacksService.deleteStackVolumes(id),
-    doneLabel: "Volumes gelöscht",
-    runningLabel: "Lösche Volumes von",
-    errorLabel: "Fehler beim Löschen der Volumes",
+    doneLabel: "had their volumes deleted",
+    runningLabel: "Deleting the volumes of",
+    errorLabel: "Deleting the volumes failed",
   },
 };
 
 export function bulkActionRunningLabel({action, done, total}: BulkProgress): string {
-  return `${ACTIONS[action].runningLabel} ${done + 1} / ${total} …`;
+  return `${ACTIONS[action].runningLabel} … ${done} / ${total}`;
 }
 
 function stackCount(n: number): string {
@@ -77,16 +77,20 @@ function stackCount(n: number): string {
 }
 
 /**
- * Applies one lifecycle action to many stacks.
+ * Applies one lifecycle action to many stacks, all at once.
  *
- * The stacks are processed one after another on purpose: every action ends up as a
- * `docker compose` invocation on the daemon, and firing a dozen of them at once makes the
- * whole host crawl. A failing stack doesn't abort the run — everything is reported in a
- * single summary toast at the end.
+ * Every stack is handed to the API immediately and the run then waits for all of them. What
+ * keeps this from burying the Docker daemon is no longer the client: each call is accepted as
+ * a queued operation, and the server's worker decides how many actually run at a time. So the
+ * states flip together, the work is paced where it can be, and nothing waits on the stack
+ * before it in the list.
+ *
+ * A failing stack doesn't abort the run — everything is reported in a single summary toast.
  */
 export function useBulkStackActions() {
   const {showToast} = useToast();
   const queryClient = useQueryClient();
+  const follow = useFollowOperation();
   const [progress, setProgress] = useState<BulkProgress | null>(null);
 
   const run = async (action: BulkStackAction, ids: string[]) => {
@@ -95,19 +99,29 @@ export function useBulkStackActions() {
     const failedIds: string[] = [];
     let firstError: unknown;
 
-    for (const [index, id] of ids.entries()) {
-      setProgress({action, done: index, total: ids.length, currentId: id});
-      try {
-        await ACTIONS[action].run(id);
-      } catch (err) {
-        failedIds.push(id);
-        firstError ??= err;
-      }
-      // Keep the list in sync while the run is still going, so statuses update live.
-      queryClient.invalidateQueries({queryKey: stacksQueryKeys.all});
-      queryClient.invalidateQueries({queryKey: stacksQueryKeys.detail(id)});
-    }
+    setProgress({action, done: 0, total: ids.length});
 
+    // Same as a single delete: the chips say so right away, not once Docker is done.
+    if (action === "delete")
+      ids.forEach((id) => markStackStatus(queryClient, id, StackStatus.DELETING));
+
+    await Promise.all(
+      ids.map(async (id) => {
+        try {
+          await follow(ACTIONS[action].run(id));
+        } catch (err) {
+          failedIds.push(id);
+          firstError ??= err;
+        }
+
+        setProgress((prev) => (prev ? {...prev, done: prev.done + 1} : prev));
+        queryClient.invalidateQueries({queryKey: stacksQueryKeys.detail(id)});
+      }),
+    );
+
+    // The list itself is refreshed by the operation events as they arrive; this covers the
+    // case where the stream is down, once rather than once per stack.
+    queryClient.invalidateQueries({queryKey: stacksQueryKeys.all});
     setProgress(null);
 
     const {doneLabel, errorLabel} = ACTIONS[action];
@@ -125,7 +139,7 @@ export function useBulkStackActions() {
     }
 
     showToast(
-      `${stackCount(succeeded)} ${doneLabel}, ${failedIds.length} fehlgeschlagen: ${reason}`,
+      `${stackCount(succeeded)} ${doneLabel}, ${failedIds.length} failed: ${reason}`,
       "warning",
     );
   };

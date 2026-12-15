@@ -1,12 +1,12 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/gaeco-ekkodale/.github/main/assets/gaeco_logo_horizontal_color.png" width="200" alt="gaeco logo">
 
-  # AppOrchestrator
+  # core-app-orchestrator
 
   <em>Deploys and manages the Docker Compose based application stacks, shared networks and container registries of a gaeco installation.</em>
 
   [![License](https://img.shields.io/badge/license-fair--code-blue.svg)](LICENSE.md)
-  [![Version](https://img.shields.io/github/v/release/gaeco-ekkodale/AppOrchestrator)](../../releases)
+  [![Version](https://img.shields.io/github/v/release/gaeco-ekkodale/core-app-orchestrator)](../../releases)
 
   [gaeco-ekkodale Organization](https://github.com/gaeco-ekkodale) · [All Repos](https://github.com/orgs/gaeco-ekkodale/repositories)
 </div>
@@ -19,111 +19,45 @@ gaeco (Graphs for Architecture, Engineering, Construction, Operations) is an eve
 
 ---
 
-AppOrchestrator is the deployment plane of the gaeco platform: it deploys and manages the Docker Compose stacks the platform's services run in, and it is what binds micro-frontend clients into the [PluginHost](https://github.com/gaeco-ekkodale/PluginHost) at runtime.
+# App Orchestrator
 
-The project provides a React frontend and a .NET 8 backend API for working with deployed stacks, shared Docker networks, external application registries, and private container registries. Authentication is handled via Keycloak.
+Installs and runs applications on a Docker host for people who do not want to work with Docker.
+It deploys packages from an app registry (or a compose file of your own) as stacks, groups them into
+environments with shared settings and version rules, backs them up and restores them, moves them
+between environments and instances, and applies whole projects from a blueprint. On a gaeco platform
+it is the deployment plane: it registers every app it deploys with the platform and tells the
+[PluginHost](https://github.com/gaeco-ekkodale/PluginHost) which micro-frontends to load.
 
-## Overview
+A .NET 10 API (FastEndpoints, EF Core, PostgreSQL) controls the host's Docker daemon; a React client
+(standalone, or inside the PluginHost) is its UI. People sign in through Keycloak.
 
-AppOrchestrator focuses on the operational side of application delivery:
+It runs as part of the gaeco platform (see the [quick start](https://github.com/gaeco-ekkodale/gaeco),
+UI at http://localhost:3000), or on its own server with its own Keycloak
+([server installation](docs/user/07-server-installation.md)).
 
-- Deploy stacks from compose definitions or from an external application registry
-- Manage existing stacks and inspect their details
-- Maintain shared Docker networks and network-level environment variables
-- Configure application registries used as deployment sources
-- Configure private container registries used for image pulls
-
-This repository contains the orchestrator itself. It is not the registry service for publishing application packages. The frontend can integrate with a separate AppRegistry instance when deployments should be created from published applications.
-
-## Tech Stack
-
-- Backend: .NET 8, FastEndpoints, FluentValidation, Entity Framework Core
-- Frontend: React 18, TypeScript, Vite, Material UI, React Query
-- Infrastructure: Docker, PostgreSQL, Keycloak, Traefik
-
-## Repository Structure
-
-- `Client/`: React frontend
-- `Service/Api/`: backend API
-- `Service/Domain/`: domain models and repository contracts
-- `Service/Infrastructure/`: database access and infrastructure implementations
-- `Service/Api.Tests/`: backend API tests
-- `Service/Infrastructure.Tests/`: infrastructure tests
-- `_docker/`: local and server Docker Compose setup
-- `_pipeline/`: CI/CD pipeline definitions
-- `build/`: Nuke build scripts
-
-## Local Development
-
-### Prerequisites
-
-- Docker Desktop
-- Node.js and npm
-- .NET 8 SDK
-
-### Start with Docker Compose
-
-1. Change into the Docker directory:
-
-   ```bash
-   cd _docker
-   ```
-
-2. Start the local environment:
-
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose-override.yml up -d
-   ```
-
-3. Open the application:
-
-- Frontend: http://localhost:3000
-- Backend Swagger: http://localhost:6241/swagger
-- Keycloak: http://localhost:9345
-
-The local Docker setup starts PostgreSQL, Keycloak, the backend API, and the frontend client.
-
-### Run frontend locally without Docker
-
-From `Client/`:
+## Develop locally
 
 ```bash
-npm install
-npm run dev
+cd _docker
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.override.yml up -d --build
 ```
 
-The development configuration expects the orchestrator API at `http://localhost:6241` and Keycloak at `http://localhost:9345/realms/gaeco`.
+UI http://localhost:3000, API http://localhost:6241/swagger, PostgreSQL `localhost:6433`;
+authentication is off locally. Tests: `dotnet test Gaeco.AppOrchestrator.sln`; client: `npm run dev`,
+`npm run lint`, `npm run build` in `Client/`. Details in [docs/developer/05-development.md](docs/developer/05-development.md).
 
-### Run backend locally without Docker
+| Path | What |
+| --- | --- |
+| `Server/Api`, `Server/Domain`, `Server/Infrastructure` | the API, entities, database |
+| `Server/Abstractions`, `Server/Module.Mfe`, `Server/Module.Platform` | lifecycle hooks and the modules for the platform host |
+| `Client/` | the React client |
+| `_docker/` | local (`docker-compose.yml` + override) and server (`docker-compose.server.yml`) setup, Keycloak realm |
+| `build/`, `_pipeline/` | NUKE build on the shared package `Gaeco.Pipelines.Build`, Azure Pipelines |
 
-From `Service/Api/`:
+## Documentation
 
-```bash
-dotnet run
-```
-
-For local execution, the backend still needs reachable dependencies such as PostgreSQL and Keycloak.
-
-## Main Capabilities
-
-- Stack deployment and lifecycle management
-- Deployment from raw Docker Compose content
-- Stack cloning and compose updates
-- Docker network management
-- Shared environment configuration per network
-- App registry management for external package sources
-- Container registry management with credential validation
-- OpenAPI/Swagger documentation with OAuth integration
-
-## Build and Test
-
-- Frontend build: run `npm run build` in `Client/`
-- Frontend lint: run `npm run lint` in `Client/`
-- Backend tests: run `dotnet test` from the repository root or inside `Service/`
-- Repository build automation: use `build.cmd`, `build.ps1`, or `build.sh`
-
-## Notes for Deployment
-
-- The production-style Docker setup expects an external Traefik network.
-- The backend mounts the Docker socket and Docker config directory to manage runtime containers and registry logins.
-- Authentication and authorization are configured through Keycloak.
+- [docs/user/](docs/user/README.md): the user guide: stacks, environments, registries, backups,
+  projects, API reference, server installation
+- [docs/developer/](docs/developer/README.md): architecture, interfaces, data model, configuration,
+  development (local setup, tests, migrations)

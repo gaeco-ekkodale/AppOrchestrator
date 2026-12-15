@@ -27,18 +27,22 @@ function DeployStackPage() {
         startIcon={<ArrowBackIcon />}
         sx={{mb: 2}}
       >
-        Zurück zur Übersicht
+        Back to the overview
       </Button>
 
       <Paper sx={{px: 3, py: 2, mb: 3, borderRadius: 2}}>
         <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
           <CloudUploadIcon color="primary" />
           <Box>
-            <Typography variant="h5" fontWeight="bold">
+            <Typography variant="h5" sx={{
+              fontWeight: "bold"
+            }}>
               Stack deployen
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Eigenes docker-compose.yml einfügen oder direkt aus dem App Store deployen
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              Paste your own docker-compose.yml, or deploy straight from the app store
             </Typography>
           </Box>
         </Box>

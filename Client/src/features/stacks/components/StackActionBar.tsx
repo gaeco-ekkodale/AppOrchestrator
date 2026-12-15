@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -9,6 +9,7 @@
 // under that license.
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Box, Button, CircularProgress, Tooltip } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import StopIcon from "@mui/icons-material/Stop";
@@ -16,12 +17,22 @@ import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import StorageIcon from "@mui/icons-material/Storage";
+import KeyIcon from "@mui/icons-material/Key";
 import { StackDetailsDTO, StackStatus } from "@/api/orchestrator";
 import { useStackActions } from "../hooks/useStackActions";
-import { canMutate, canRestart, canStart, canStop, isTransitioning } from "../stackStatus";
+import {
+  canMutate,
+  canRestart,
+  canStart,
+  canStop,
+  hasRunningOperation,
+  isRunning,
+} from "../stackStatus";
 import { DeleteStackDialog } from "./DeleteStackDialog";
 import { DeleteStackVolumesDialog } from "./DeleteStackVolumesDialog";
 import { CloneStackDialog } from "./CloneStackDialog";
+import { RenewCredentialsDialog } from "./RenewCredentialsDialog";
+import { createRoute } from "@/utils/routing";
 
 interface StackActionBarProps {
   stack: StackDetailsDTO;
@@ -35,6 +46,8 @@ export function StackActionBar({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteVolumesOpen, setDeleteVolumesOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
+  const navigate = useNavigate();
 
   const id = stack.dockerProjectName!;
   const status = stack.status;
@@ -45,35 +58,40 @@ export function StackActionBar({
     deleteMutation,
     deleteVolumesMutation,
     cloneMutation,
+    renewCredentialsMutation,
     isBusy,
   } = useStackActions(id);
 
-  const transitioning = isTransitioning(status);
-  const isRunning = status === StackStatus.RUNNING;
+  // An action of ours is running — the API would refuse a second one anyway.
+  const operationRunning = hasRunningOperation(stack);
+  // The shared helper covers every state in which containers are up — healthy and
+  // unhealthy included — so the tooltip stays right as states are added.
+  const running = isRunning(status);
   const isStopped = status === StackStatus.STOPPED;
-  const isPartial = status === StackStatus.PARTIAL;
 
-  const startDisabled = isBusy || !canStart(status);
-  const stopDisabled = isBusy || !canStop(status);
-  const restartDisabled = isBusy || !canRestart(status);
-  const mutateDisabled = isBusy || !canMutate(status);
+  const startDisabled = isBusy || !canStart(stack);
+  const stopDisabled = isBusy || !canStop(stack);
+  const restartDisabled = isBusy || !canRestart(stack);
+  const mutateDisabled = isBusy || !canMutate(stack);
 
-  const startTooltip =
-    isRunning || isPartial
-      ? "Stack läuft bereits"
-      : transitioning
-        ? "Stack wird gerade verarbeitet"
-        : "Starten";
-  const stopTooltip = isStopped
-    ? "Stack ist bereits gestoppt"
-    : transitioning
-      ? "Stack wird gerade verarbeitet"
-      : "Stoppen";
-  const restartTooltip = isStopped
-    ? "Stack ist gestoppt – erst starten"
-    : transitioning
-      ? "Stack wird gerade verarbeitet"
-      : "Neu starten";
+  const busyTooltip = stack.blockingOperation?.state === "Interrupted"
+    ? "Eine unterbrochene Aktion sperrt den Stack (siehe Hinweis oben)"
+    : "Eine Aktion läuft gerade (siehe Hinweis oben)";
+  const startTooltip = operationRunning
+    ? busyTooltip
+    : running
+      ? "The stack is already running"
+      : "Start";
+  const stopTooltip = operationRunning
+    ? busyTooltip
+    : isStopped
+      ? "The stack is already stopped"
+      : "Stop";
+  const restartTooltip = operationRunning
+    ? busyTooltip
+    : isStopped
+      ? "The stack is stopped — start it first"
+      : "Restart";
 
   return (
     <>
@@ -87,14 +105,14 @@ export function StackActionBar({
         <Tooltip title={startTooltip}>
           <span>
             <Button
-              variant={isRunning ? "contained" : "outlined"}
+              variant={running ? "contained" : "outlined"}
               color="success"
               startIcon={<PlayArrowIcon />}
               onClick={() => startMutation.mutate(id)}
               disabled={startDisabled}
               size="small"
             >
-              Starten
+              Start
             </Button>
           </span>
         </Tooltip>
@@ -109,7 +127,7 @@ export function StackActionBar({
               disabled={stopDisabled}
               size="small"
             >
-              Stoppen
+              Stop
             </Button>
           </span>
         </Tooltip>
@@ -124,7 +142,7 @@ export function StackActionBar({
               disabled={restartDisabled}
               size="small"
             >
-              Neu starten
+              Restart
             </Button>
           </span>
         </Tooltip>
@@ -145,8 +163,24 @@ export function StackActionBar({
           </Tooltip>
         )}
 
+        {!isExternal && stack.canRenewCredentials && (
+          <Tooltip title="Neues Secret vom Plattform-Host holen und die Container damit neu erstellen">
+            <span>
+              <Button
+                variant="outlined"
+                startIcon={<KeyIcon />}
+                onClick={() => setRenewOpen(true)}
+                disabled={mutateDisabled}
+                size="small"
+              >
+                Secret erneuern
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+
         {!isExternal && (
-          <Tooltip title="Volumes löschen">
+          <Tooltip title="Delete volumes">
             <span>
               <Button
                 variant="outlined"
@@ -156,13 +190,13 @@ export function StackActionBar({
                 disabled={mutateDisabled}
                 size="small"
               >
-                Volumes löschen
+                Delete volumes
               </Button>
             </span>
           </Tooltip>
         )}
 
-        <Tooltip title="Löschen">
+        <Tooltip title="Delete">
           <span>
             <Button
               variant="outlined"
@@ -172,7 +206,7 @@ export function StackActionBar({
               disabled={mutateDisabled}
               size="small"
             >
-              Löschen
+              Delete
             </Button>
           </span>
         </Tooltip>
@@ -182,7 +216,7 @@ export function StackActionBar({
       <DeleteStackVolumesDialog
         open={deleteVolumesOpen}
         stackName={stack.stackName}
-        isRunning={isRunning || isPartial}
+        isRunning={running}
         loading={deleteVolumesMutation.isPending}
         onConfirm={() =>
           deleteVolumesMutation.mutate(id, {onSuccess: () => setDeleteVolumesOpen(false)})
@@ -193,9 +227,25 @@ export function StackActionBar({
       <DeleteStackDialog
         open={deleteOpen}
         stackName={stack.stackName}
-        loading={deleteMutation.isPending}
-        onConfirm={() => deleteMutation.mutate(id)}
+        onConfirm={() => {
+          // Back to the overview straight away: the stack is listed there with a "Deleting"
+          // chip until it is really gone, whereas this page is about to describe something
+          // that no longer exists.
+          deleteMutation.mutate(id);
+          setDeleteOpen(false);
+          navigate(createRoute("/stacks"));
+        }}
         onClose={() => setDeleteOpen(false)}
+      />
+
+      <RenewCredentialsDialog
+        open={renewOpen}
+        stackName={stack.stackName}
+        onConfirm={() => {
+          renewCredentialsMutation.mutate(id);
+          setRenewOpen(false);
+        }}
+        onClose={() => setRenewOpen(false)}
       />
 
       <CloneStackDialog

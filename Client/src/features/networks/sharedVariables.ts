@@ -12,55 +12,49 @@ import type { EnvironmentVariableInput, NetworkDTO } from "@/api/orchestrator";
 
 export interface NetworkSharedVariable {
   key: string;
+  /** Empty for a stored secret: the server never returns its value. */
   value: string;
+  /** Stored encrypted and never returned by the server. */
+  isSecret?: boolean;
+  /** A secret the server already has; left empty, it keeps its value. */
+  stored?: boolean;
 }
 
-function toRecord(entries: NetworkSharedVariable[]): Record<string, string> {
-  const result: Record<string, string> = {};
-  entries.forEach(({ key, value }) => {
-    const normalizedKey = key.trim();
-    if (!normalizedKey) return;
-    result[normalizedKey] = value;
-  });
-  return result;
-}
-
-function toEntries(record: Record<string, string>): NetworkSharedVariable[] {
-  return Object.entries(record).map(([key, value]) => ({ key, value }));
-}
-
+/** Last one wins per name, the same way the server resolves a repeated name. */
 export function getSharedVariablesForNetwork(
   network?: Pick<NetworkDTO, "environmentVariables"> | null,
 ): NetworkSharedVariable[] {
-  if (!network?.environmentVariables?.length) return [];
-  const variables = network.environmentVariables
-    .filter((entry) => (entry.name ?? "").trim())
-    .map((entry) => ({
-      key: (entry.name ?? "").trim(),
+  const byName = new Map<string, NetworkSharedVariable>();
+  for (const entry of network?.environmentVariables ?? []) {
+    const key = (entry.name ?? "").trim();
+    if (!key) continue;
+    byName.set(key, {
+      key,
       value: entry.value ?? "",
-    }));
-  return toEntries(toRecord(variables));
+      isSecret: !!entry.isSecret,
+      stored: !!entry.isSecret,
+    });
+  }
+  return [...byName.values()];
 }
 
+/**
+ * The names whose value the environment provides. An empty plain variable provides nothing:
+ * the server does not count it either, and the stack's own value is used.
+ */
+export function providedSharedNames(variables: NetworkSharedVariable[]): Set<string> {
+  return new Set(variables.filter((v) => v.isSecret || v.value !== "").map((v) => v.key));
+}
+
+/** The update payload. A stored secret left empty is sent without value, which keeps it. */
 export function toNetworkEnvironmentVariables(
   entries: NetworkSharedVariable[],
 ): EnvironmentVariableInput[] {
   return entries
     .filter(({ key }) => key.trim())
-    .map(({ key, value }) => ({
+    .map(({ key, value, isSecret, stored }) => ({
       name: key.trim(),
-      value,
+      value: isSecret && stored && value === "" ? null : value,
+      isSecret: !!isSecret,
     }));
-}
-
-export function mergeNetworkSharedVariables(
-  networkName: string | null | undefined,
-  explicitValues: Record<string, string>,
-  networks: Pick<NetworkDTO, "name" | "environmentVariables">[] = [],
-): Record<string, string> | undefined {
-  const normalizedName = (networkName ?? "").trim();
-  const network = networks.find((item) => item.name === normalizedName);
-  const shared = toRecord(getSharedVariablesForNetwork(network));
-  const merged = { ...shared, ...explicitValues };
-  return Object.keys(merged).length > 0 ? merged : undefined;
 }

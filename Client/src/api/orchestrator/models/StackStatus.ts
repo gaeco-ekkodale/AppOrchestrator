@@ -20,4 +20,10 @@ export enum StackStatus {
     STOPPED = 'Stopped',
     UPDATING = 'Updating',
     FAILED = 'Failed',
+    STARTING = 'Starting',
+    STOPPING = 'Stopping',
+    DELETING = 'Deleting',
+    UNHEALTHY = 'Unhealthy',
+    HEALTHY = 'Healthy',
+    ERROR = 'Error',
 }

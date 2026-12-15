@@ -11,63 +11,57 @@
 import {
   Button,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
+import {preReleaseOf} from "@/utils/versions";
 
 interface Props {
   open: boolean;
   currentVersion?: string | null;
   targetVersion: string;
-  loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
 
+/**
+ * Confirmation for a version update. Like the delete dialog it has no pending state: the
+ * update is queued on the server, so the dialog closes on confirm and the stack reports its
+ * own progress from there.
+ */
 export function UpdateStackDialog({
   open,
   currentVersion,
   targetVersion,
-  loading,
   onConfirm,
   onClose,
 }: Props) {
-  // A version is considered a pre-release when it contains a hyphen (e.g. "1.0.0-test").
-  const isPreRelease = targetVersion.includes("-");
+  const isPreRelease = preReleaseOf(targetVersion) !== null;
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Update bestätigen</DialogTitle>
+      <DialogTitle>Confirm update</DialogTitle>
       <DialogContent>
         <DialogContentText component="div">
           {isPreRelease && (
             <Chip
-              label="Versionierter Kanal"
+              label="Versioned channel"
               color="info"
               size="small"
               sx={{ mb: 1.5, display: "flex", width: "fit-content" }}
             />
           )}
-          Stack wird von <strong>{currentVersion ?? "-"}</strong> auf{" "}
-          <strong>{targetVersion}</strong> aktualisiert.
+          The stack goes from <strong>{currentVersion ?? "-"}</strong> to{" "}
+          <strong>{targetVersion}</strong>.
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={loading}>
-          Abbrechen
-        </Button>
-        <Button
-          onClick={onConfirm}
-          color="primary"
-          variant="contained"
-          disabled={loading}
-          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
-        >
-          Jetzt updaten
+        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onConfirm} color="primary" variant="contained">
+          Update now
         </Button>
       </DialogActions>
     </Dialog>

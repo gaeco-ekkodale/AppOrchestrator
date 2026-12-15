@@ -70,36 +70,36 @@ export function CloneStackDialog({
 
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Stack klonen</DialogTitle>
+      <DialogTitle>Clone stack</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 0.5 }}>
           <Alert severity="info">
-            Der Klon übernimmt den kompletten Workspace inklusive Paket-Dateien und
-            Volume-Daten. Vergib einen anderen Namen oder wähle ein anderes Netzwerk.
+            The clone takes over the whole workspace, package files and volume data included.
+            Give it a different name, or pick a different network.
           </Alert>
 
           <TextField
             autoFocus
-            label="Neuer Stack-Name"
+            label="New stack name"
             fullWidth
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             helperText={
-              trimmedName === "" ? `Leer lassen behält "${sourceStackName}"` : undefined
+              trimmedName === "" ? `Leaving this empty keeps "${sourceStackName}"` : undefined
             }
             onKeyDown={(e) => e.key === "Enter" && handleConfirm()}
           />
 
           <TextField
             select
-            label="Netzwerk"
+            label="Network"
             fullWidth
             value={networkName}
             onChange={(e) => setNetworkName(e.target.value)}
-            helperText={`Aktuell: ${sourceNetworkName || "kein Netzwerk"}`}
+            helperText={`Currently: ${sourceNetworkName || "no network"}`}
           >
             <MenuItem value={KEEP_SOURCE_NETWORK}>
-              <em>Netzwerk übernehmen</em>
+              <em>Keep the current network</em>
             </MenuItem>
             {(networks ?? [])
               .filter((network) => !!network.name)
@@ -113,14 +113,14 @@ export function CloneStackDialog({
       </DialogContent>
       <DialogActions>
         <Button onClick={handleClose} disabled={loading}>
-          Abbrechen
+          Cancel
         </Button>
         <Button
           onClick={handleConfirm}
           variant="contained"
           disabled={loading || !canConfirm}
         >
-          Klonen
+          Clone
         </Button>
       </DialogActions>
     </Dialog>

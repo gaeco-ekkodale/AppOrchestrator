@@ -23,7 +23,8 @@ import {
 import DownloadIcon from "@mui/icons-material/Download";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import type { PackageFileDTO } from "@/features/registryClient/registryApiClient";
-import { downloadRegistryFile, useTextFile } from "../hooks/useTextFile";
+import { downloadFile } from "@/features/shared/authenticatedFetch";
+import { useTextFile } from "../hooks/useTextFile";
 import { useToast } from "@/features/shared/contexts/ToastContext";
 
 interface PackageFilesSectionProps {
@@ -39,8 +40,8 @@ export function PackageFilesSection({ files }: PackageFilesSectionProps) {
   const { showToast } = useToast();
 
   const handleDownload = (file: PackageFileDTO) =>
-    downloadRegistryFile(file.downloadUrl, file.name).catch(() =>
-      showToast(`${file.name} konnte nicht geladen werden`, "error"),
+    downloadFile(file.downloadUrl, file.name).catch(() =>
+      showToast(`${file.name} could not be loaded`, "error"),
     );
 
   if (files.length === 0) return null;
@@ -48,11 +49,22 @@ export function PackageFilesSection({ files }: PackageFilesSectionProps) {
   return (
     <>
       <Divider sx={{ mb: 1.5 }} />
-      <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 0.5 }}>
-        Paket-Dateien
+      <Typography
+        variant="subtitle2"
+        sx={{
+          fontWeight: "bold",
+          mb: 0.5
+        }}>
+        Package files
       </Typography>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
-        Werden beim Deployen entpackt und in die Container gemountet.
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mb: 1
+        }}>
+        Unpacked on deploy and mounted into the containers.
       </Typography>
 
       <Box sx={{ mb: 2 }}>
@@ -74,7 +86,9 @@ export function PackageFilesSection({ files }: PackageFilesSectionProps) {
                 {file.name}
               </Typography>
               {file.description && (
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {file.description}
                 </Typography>
               )}
@@ -128,14 +142,16 @@ function PackageFilePreviewDialog({
           </Box>
         ) : error ? (
           <Typography variant="body2" color="error">
-            Datei konnte nicht geladen werden.
+            The file could not be loaded.
           </Typography>
         ) : (
           <>
             {truncated && (
-              <Typography variant="caption" color="text.secondary">
-                Nur die ersten {MAX_PREVIEW_LENGTH.toLocaleString("de-DE")} Zeichen -
-                für den vollen Inhalt herunterladen.
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
+                Only the first {MAX_PREVIEW_LENGTH.toLocaleString()} characters — download the
+                file for the full contents.
               </Typography>
             )}
             {/* Rendered as plain text: package files come from whoever published the package. */}

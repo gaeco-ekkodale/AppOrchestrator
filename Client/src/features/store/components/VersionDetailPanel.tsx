@@ -21,7 +21,7 @@ import CloudDownloadIcon from "@mui/icons-material/CloudDownload";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import type { ApplicationVersionDTO } from "@/features/registryClient/registryApiClient";
@@ -84,7 +84,9 @@ export function VersionDetailPanel({
       {/* ── Version header ─────────────────────────────────────── */}
       <Box sx={{ mb: 2 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-          <Typography variant="h5" fontWeight="bold">
+          <Typography variant="h5" sx={{
+            fontWeight: "bold"
+          }}>
             v{v.version}
           </Typography>
           <VersionBadges version={v} />
@@ -97,12 +99,16 @@ export function VersionDetailPanel({
                 fontSize="small"
                 sx={{ color: "text.disabled" }}
               />
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {v.downloads}
               </Typography>
             </Box>
           </Tooltip>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {new Date(v.createdAt).toLocaleDateString("de-DE")}
           </Typography>
         </Box>
@@ -112,9 +118,11 @@ export function VersionDetailPanel({
       {v.description && (
         <Typography
           variant="body2"
-          color="text.secondary"
-          sx={{ mb: 2, lineHeight: 1.6 }}
-        >
+          sx={{
+            color: "text.secondary",
+            mb: 2,
+            lineHeight: 1.6
+          }}>
           {v.description}
         </Typography>
       )}
@@ -153,15 +161,22 @@ export function VersionDetailPanel({
       {v.dependencies && v.dependencies.length > 0 && (
         <>
           <Divider sx={{ mb: 1.5 }} />
-          <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 0.5 }}>
-            Abhängigkeiten
+          <Typography
+            variant="subtitle2"
+            sx={{
+              fontWeight: "bold",
+              mb: 0.5
+            }}>
+            Dependencies
           </Typography>
           <Box sx={{ mb: 2 }}>
             {v.dependencies.map((dep: { name: string; version: string }) => (
               <Typography
                 key={`${dep.name}-${dep.version}`}
                 variant="body2"
-                color="text.secondary"
+                sx={{
+                  color: "text.secondary"
+                }}
               >
                 {dep.name} v{dep.version}
               </Typography>
@@ -177,7 +192,12 @@ export function VersionDetailPanel({
       {v.readmeUrl && (
         <>
           <Divider sx={{ mb: 1.5 }} />
-          <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
+          <Typography
+            variant="subtitle2"
+            sx={{
+              fontWeight: "bold",
+              mb: 1
+            }}>
             Readme
           </Typography>
           <Box
@@ -218,8 +238,10 @@ export function VersionDetailPanel({
             ) : readme ? (
               <ReactMarkdown>{readme}</ReactMarkdown>
             ) : (
-              <Typography variant="body2" color="text.secondary">
-                Readme konnte nicht geladen werden.
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
+                The readme could not be loaded.
               </Typography>
             )}
           </Box>
@@ -231,7 +253,7 @@ export function VersionDetailPanel({
 
       {/* ── Action buttons ─────────────────────────────────────── */}
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, pt: 1, flexWrap: "wrap" }}>
-        <Tooltip title={inBasket ? "Bereits im Deployment-Warenkorb" : "Zum Projekt-Deployment hinzufügen"}>
+        <Tooltip title={inBasket ? "Already in the deployment basket" : "Add to the project deployment"}>
           <span>
             <Button
               variant="outlined"
@@ -241,11 +263,11 @@ export function VersionDetailPanel({
               onClick={handleAddToBasket}
               disabled={inBasket}
             >
-              {inBasket ? "Hinzugefügt ✓" : "Hinzufügen"}
+              {inBasket ? "Added ✓" : "Add"}
             </Button>
           </span>
         </Tooltip>
-        <Tooltip title={v.isDeprecated ? "Diese Version ist veraltet" : ""}>
+        <Tooltip title={v.isDeprecated ? "This version is deprecated" : ""}>
           <span>
             <Button
               component={Link}
@@ -259,7 +281,7 @@ export function VersionDetailPanel({
                 v.isDeprecated ? <WarningAmberIcon /> : <CloudUploadIcon />
               }
             >
-              Konfigurieren & Deployen
+              Configure & deploy
             </Button>
           </span>
         </Tooltip>

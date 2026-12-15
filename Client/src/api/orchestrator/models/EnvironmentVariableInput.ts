@@ -14,6 +14,7 @@
 /* eslint-disable */
 export type EnvironmentVariableInput = {
     name?: string;
-    value?: string;
+    value?: string | null;
+    isSecret?: boolean;
 };
 

@@ -66,59 +66,59 @@ function stackCount(n: number): string {
 const ACTION_DEFS: ActionDef[] = [
   {
     action: "start",
-    label: "Starten",
+    label: "Start",
     icon: <PlayArrowIcon />,
     color: "success",
-    applies: (s) => canStart(s.status),
-    unavailableHint: "Alle ausgewählten Stacks laufen bereits",
-    dialogTitle: "Mehrere Stacks starten",
-    dialogQuestion: (count) => `Sollen ${count} gestartet werden?`,
+    applies: canStart,
+    unavailableHint: "Every selected stack is already running",
+    dialogTitle: "Start several stacks",
+    dialogQuestion: (count) => `Start ${count}?`,
   },
   {
     action: "stop",
-    label: "Stoppen",
+    label: "Stop",
     icon: <StopIcon />,
     color: "warning",
-    applies: (s) => canStop(s.status),
-    unavailableHint: "Alle ausgewählten Stacks sind bereits gestoppt",
-    dialogTitle: "Mehrere Stacks stoppen",
-    dialogQuestion: (count) => `Sollen ${count} gestoppt werden?`,
-    dialogWarning: "Die Container sind danach nicht mehr erreichbar.",
+    applies: canStop,
+    unavailableHint: "Every selected stack is already stopped",
+    dialogTitle: "Stop several stacks",
+    dialogQuestion: (count) => `Stop ${count}?`,
+    dialogWarning: "Their containers are unreachable afterwards.",
   },
   {
     action: "restart",
-    label: "Neu starten",
+    label: "Restart",
     icon: <RestartAltIcon />,
     color: "info",
-    applies: (s) => canRestart(s.status),
-    unavailableHint: "Keiner der ausgewählten Stacks läuft",
-    dialogTitle: "Mehrere Stacks neu starten",
-    dialogQuestion: (count) => `Sollen ${count} neu gestartet werden?`,
-    dialogWarning: "Während des Neustarts sind die Container kurz nicht erreichbar.",
+    applies: canRestart,
+    unavailableHint: "None of the selected stacks is running",
+    dialogTitle: "Restart several stacks",
+    dialogQuestion: (count) => `Restart ${count}?`,
+    dialogWarning: "The containers are briefly unreachable during the restart.",
   },
   {
     action: "deleteVolumes",
-    label: "Volumes löschen",
+    label: "Delete volumes",
     icon: <StorageIcon />,
     color: "error",
     applies: canDeleteVolumes,
-    unavailableHint: "Für externe Stacks können keine Volumes gelöscht werden",
-    dialogTitle: "Volumes mehrerer Stacks löschen",
-    dialogQuestion: (count) => `Sollen alle Volumes von ${count} gelöscht werden?`,
-    dialogWarning: "Die gespeicherten Daten gehen unwiderruflich verloren.",
-    runningWarning: "Laufende Stacks werden vor dem Löschen der Volumes automatisch gestoppt.",
+    unavailableHint: "Volumes of external stacks cannot be deleted",
+    dialogTitle: "Delete the volumes of several stacks",
+    dialogQuestion: (count) => `Delete every volume of ${count}?`,
+    dialogWarning: "The stored data is lost for good.",
+    runningWarning: "Running stacks are stopped automatically before their volumes are deleted.",
   },
   {
     action: "delete",
-    label: "Löschen",
+    label: "Delete",
     icon: <DeleteIcon />,
     color: "error",
-    applies: (s) => canMutate(s.status),
-    unavailableHint: "Die ausgewählten Stacks werden gerade verarbeitet",
-    dialogTitle: "Mehrere Stacks löschen",
-    dialogQuestion: (count) => `Sollen ${count} gelöscht werden?`,
+    applies: canMutate,
+    unavailableHint: "An action is already running on the selected stacks",
+    dialogTitle: "Delete several stacks",
+    dialogQuestion: (count) => `Delete ${count}?`,
     dialogWarning:
-      "Dies stoppt alle Container und entfernt alle Daten unwiderruflich.",
+      "This stops every container and removes all their data for good.",
   },
 ];
 
@@ -175,7 +175,7 @@ function ConfirmDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Abbrechen</Button>
+        <Button onClick={onClose}>Cancel</Button>
         <Button onClick={onConfirm} color={def?.color} variant="contained">
           {def?.label}
         </Button>
@@ -192,7 +192,7 @@ interface StacksBulkActionBarProps {
 
 /**
  * Bar shown above the stacks table while at least one stack is selected. Each action only
- * runs on the subset of the selection that actually accepts it (e.g. "Starten" skips stacks
+ * runs on the subset of the selection that actually accepts it (e.g. "Start" skips stacks
  * that are already running), and the button shows how many stacks that is.
  */
 export function StacksBulkActionBar({stacks, selection}: StacksBulkActionBarProps) {
@@ -230,7 +230,7 @@ export function StacksBulkActionBar({stacks, selection}: StacksBulkActionBarProp
         }}
       >
         <Chip
-          label={`${selectedStacks.length} ausgewählt`}
+          label={`${selectedStacks.length} selected`}
           color="primary"
           size="small"
           sx={{fontWeight: "bold"}}
@@ -239,7 +239,9 @@ export function StacksBulkActionBar({stacks, selection}: StacksBulkActionBarProp
         {progress && (
           <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
             <CircularProgress size={16} thickness={5} />
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {bulkActionRunningLabel(progress)}
             </Typography>
           </Box>
@@ -256,7 +258,7 @@ export function StacksBulkActionBar({stacks, selection}: StacksBulkActionBarProp
                 title={
                   targets.length === 0
                     ? def.unavailableHint
-                    : `${def.label}: ${targets.length} von ${selectedStacks.length} ausgewählten Stacks`
+                    : `${def.label}: ${targets.length} of ${selectedStacks.length} selected stacks`
                 }
               >
                 <span>
@@ -275,7 +277,7 @@ export function StacksBulkActionBar({stacks, selection}: StacksBulkActionBarProp
             );
           })}
 
-          <Tooltip title="Auswahl aufheben">
+          <Tooltip title="Clear selection">
             <span>
               <IconButton size="small" onClick={selection.clear} disabled={isBulkRunning}>
                 <CloseIcon fontSize="small" />

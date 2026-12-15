@@ -10,7 +10,7 @@
 
 import { Box, IconButton, TextField, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutlined";
 
 export interface EnvEntry {
   key: string;
@@ -26,7 +26,7 @@ interface EnvEditorProps {
 export function EnvEditor({
   entries,
   onChange,
-  emptyLabel = "Keine Variablen definiert. Klicke auf + um eine hinzuzufügen.",
+  emptyLabel = "No variables defined. Use + to add one.",
 }: EnvEditorProps) {
   const add = () => onChange([...entries, { key: "", value: "" }]);
 
@@ -50,7 +50,7 @@ export function EnvEditor({
         }}
       >
         <Typography variant="subtitle2">Environment-Variablen</Typography>
-        <Tooltip title="Variable hinzufügen">
+        <Tooltip title="Add variable">
           <IconButton size="small" color="primary" onClick={add}>
             <AddIcon fontSize="small" />
           </IconButton>
@@ -58,7 +58,12 @@ export function EnvEditor({
       </Box>
 
       {entries.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           {emptyLabel}
         </Typography>
       )}

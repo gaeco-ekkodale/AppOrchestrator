@@ -17,5 +17,8 @@ export type CreateNetworkRequest = {
     name: string;
     environmentVariables?: Array<EnvironmentVariableInput>;
     allowedVersionSuffixes?: Array<string>;
+    allowPreReleases?: boolean;
+    requireFixedImageTags?: boolean;
+    allowDowngrade?: boolean;
 };
 

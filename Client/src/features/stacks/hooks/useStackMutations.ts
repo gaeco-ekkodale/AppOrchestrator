@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -10,20 +10,30 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  StackStatus,
   StacksService,
   type CreateCustomStackRequest,
   type CreateStackRequest,
-  type StackComposeResponse,
-  type StackDetailsDTO,
+  type OperationDTO,
+  type StackDTO,
   type UpdateStackComposeRequest,
   type UpdateStackRequest,
 } from "@/api/orchestrator";
 import { useToast } from "@/features/shared/contexts/ToastContext";
-import { stacksQueryKeys } from "@/features/stacks/queries";
+import { useFollowOperation } from "@/features/operations/useFollowOperation";
+import { markStackStatus, stacksQueryKeys } from "@/features/stacks/queries";
+import { successToast } from "@/features/operations/warnings";
 import { getApiErrorMessage } from "@/utils/errorMessages";
 
+/**
+ * Starts a deployment.
+ *
+ * The endpoint answers as soon as the stack is reserved, so what comes back is the queued
+ * operation, not a finished stack. The caller navigates to the stack straight away and the
+ * detail page shows the progress and, if it fails, the reason.
+ */
 export function useCreateStackMutation(
-  onSuccess?: (data: StackDetailsDTO) => void,
+  onAccepted?: (operation: OperationDTO) => void,
 ) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -31,18 +41,19 @@ export function useCreateStackMutation(
   return useMutation({
     mutationFn: (payload: CreateStackRequest) =>
       StacksService.createStack(payload),
-    onSuccess: (data) => {
-      showToast("Stack erfolgreich deployed", "success");
+    onSuccess: (operation) => {
+      showToast("Deployment gestartet", "info");
       queryClient.invalidateQueries({ queryKey: stacksQueryKeys.all });
-      onSuccess?.(data);
+      onAccepted?.(operation);
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Deployen"), "error"),
+      showToast(getApiErrorMessage(err, "Deployment failed"), "error"),
   });
 }
 
+/** Starts a deployment from pasted compose content. See useCreateStackMutation. */
 export function useCreateCustomStackMutation(
-  onSuccess?: (data: StackDetailsDTO) => void,
+  onAccepted?: (operation: OperationDTO) => void,
 ) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -50,52 +61,69 @@ export function useCreateCustomStackMutation(
   return useMutation({
     mutationFn: (payload: CreateCustomStackRequest) =>
       StacksService.createCustomStack(payload),
-    onSuccess: (data) => {
-      showToast("Custom Stack erfolgreich deployed", "success");
+    onSuccess: (operation) => {
+      showToast("Deployment gestartet", "info");
       queryClient.invalidateQueries({ queryKey: stacksQueryKeys.all });
-      onSuccess?.(data);
+      onAccepted?.(operation);
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Deployen"), "error"),
+      showToast(getApiErrorMessage(err, "Deployment failed"), "error"),
   });
 }
 
+/**
+ * Applies an update and follows it to the end.
+ *
+ * The endpoint answers as soon as the update is accepted, but a caller that renames a stack
+ * needs the new project name to navigate to — and nobody wants "Stack aktualisiert" while
+ * compose is still running. So the mutation follows the operation and hands back its result.
+ *
+ * That is not a reason to make the user wait with it: the stack goes to `Updating` on the
+ * spot, so whoever started it can close the dialog and watch the chip instead of a spinner.
+ */
 export function useUpdateStackMutation(
   projectName: string,
-  onSuccess?: (data: StackDetailsDTO) => void,
+  onSuccess?: (stack: StackDTO) => void,
 ) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const follow = useFollowOperation();
 
   return useMutation({
     mutationFn: (payload: UpdateStackRequest) =>
-      StacksService.updateStackEndpoint(projectName, payload),
-    onSuccess: (data) => {
-      showToast("Stack aktualisiert", "success");
+      follow(StacksService.updateStackEndpoint(projectName, payload)),
+    onMutate: () => markStackStatus(queryClient, projectName, StackStatus.UPDATING),
+    onSettled: () => {
+      // Refresh either way: a failed update can still have changed the stack.
       queryClient.invalidateQueries({ queryKey: stacksQueryKeys.all });
       queryClient.invalidateQueries({
         queryKey: stacksQueryKeys.detail(projectName),
       });
-      onSuccess?.(data);
+    },
+    onSuccess: (operation) => {
+      showToast(...successToast("Stack aktualisiert", operation));
+      if (operation.result) onSuccess?.(operation.result);
     },
     onError: (err: unknown) => {
-      showToast(getApiErrorMessage(err, "Fehler beim Aktualisieren"), "error");
+      showToast(getApiErrorMessage(err, "Update failed"), "error");
     },
   });
 }
 
+/** Replaces compose and env, and waits for the re-deploy. See useUpdateStackMutation. */
 export function useUpdateStackComposeMutation(
   projectName: string,
-  onSuccess?: (data: StackComposeResponse) => void,
+  onSuccess?: (stack: StackDTO) => void,
 ) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const follow = useFollowOperation();
 
   return useMutation({
     mutationFn: (payload: UpdateStackComposeRequest) =>
-      StacksService.updateStackComposeEndpoint(projectName, payload),
-    onSuccess: (data) => {
-      showToast("Stack aktualisiert", "success");
+      follow(StacksService.updateStackComposeEndpoint(projectName, payload)),
+    onMutate: () => markStackStatus(queryClient, projectName, StackStatus.UPDATING),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: stacksQueryKeys.all });
       queryClient.invalidateQueries({
         queryKey: stacksQueryKeys.detail(projectName),
@@ -103,10 +131,13 @@ export function useUpdateStackComposeMutation(
       queryClient.invalidateQueries({
         queryKey: [...stacksQueryKeys.detail(projectName), "compose"],
       });
-      onSuccess?.(data);
+    },
+    onSuccess: (operation) => {
+      showToast(...successToast("Stack aktualisiert", operation));
+      if (operation.result) onSuccess?.(operation.result);
     },
     onError: (err: unknown) => {
-      showToast(getApiErrorMessage(err, "Fehler beim Aktualisieren"), "error");
+      showToast(getApiErrorMessage(err, "Update failed"), "error");
     },
   });
 }

@@ -38,7 +38,7 @@ export function useStartContainerMutation() {
       ]);
     },
     onError: () => {
-      showToast("Container-Aktion fehlgeschlagen", "error");
+      showToast("The container action failed", "error");
     },
   });
 }
@@ -63,7 +63,7 @@ export function useStopContainerMutation() {
       ]);
     },
     onError: () => {
-      showToast("Container-Aktion fehlgeschlagen", "error");
+      showToast("The container action failed", "error");
     },
   });
 }

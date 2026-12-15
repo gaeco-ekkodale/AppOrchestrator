@@ -15,5 +15,8 @@
 import type { StackDTO } from './StackDTO';
 export type StackDetailsDTO = (StackDTO & {
     envConfig?: Record<string, string> | null;
+    secretsSet?: Array<string>;
+    composeModified?: boolean;
+    canRenewCredentials?: boolean;
 });
 

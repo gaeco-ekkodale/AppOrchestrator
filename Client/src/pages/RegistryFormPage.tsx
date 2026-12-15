@@ -97,18 +97,22 @@ function RegistryFormPage() {
         startIcon={<ArrowBackIcon />}
         sx={{mb: 2}}
       >
-        Zurück zur Übersicht
+        Back to the overview
       </Button>
 
       <Paper sx={{px: 3, py: 2, mb: 3, borderRadius: 2}}>
         <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
           <StorageIcon color="primary" />
           <Box>
-            <Typography variant="h5" fontWeight="bold">
-              {isEditMode ? "Registry bearbeiten" : "Registry hinzufügen"}
+            <Typography variant="h5" sx={{
+              fontWeight: "bold"
+            }}>
+              {isEditMode ? "Edit registry" : "Add registry"}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {isEditMode ? "Bestehende Registry aktualisieren" : "Neue App-Registry registrieren"}
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              {isEditMode ? "Update an existing registry" : "Register a new app registry"}
             </Typography>
           </Box>
         </Box>
@@ -116,8 +120,10 @@ function RegistryFormPage() {
 
       <Card sx={{borderRadius: 2}}>
         <CardContent sx={{p: 3}}>
-          <Typography variant="h6" fontWeight="bold" gutterBottom>
-            Registry-Details
+          <Typography variant="h6" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
+            Registry details
           </Typography>
           <Divider sx={{mb: 3}} />
 
@@ -128,7 +134,7 @@ function RegistryFormPage() {
               onChange={(e) => setName(e.target.value)}
               fullWidth
               required
-              helperText="Anzeigename der Registry"
+              helperText="The registry's display name"
             />
 
             <TextField
@@ -137,27 +143,27 @@ function RegistryFormPage() {
               onChange={(e) => setBaseUrl(e.target.value)}
               fullWidth
               required
-              helperText="Basis-URL der Registry (z.B. https://registry.example.com)"
+              helperText="Base URL of the registry (e.g. https://registry.example.com)"
               placeholder="https://registry.example.com"
             />
 
             <TextField
-              label={isEditMode ? "API Key (leer lassen = unverändert)" : "API Key"}
+              label={isEditMode ? "API key (leave empty to keep it)" : "API key"}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               type={showApiKey ? "text" : "password"}
               fullWidth
               helperText={
                 isEditMode && existingRegistry?.hasApiKey
-                  ? "Aktuell ist ein API Key gespeichert. Neuen Key eingeben zum Ersetzen."
-                  : "API Key zur Authentifizierung bei der Registry."
+                  ? "An API key is stored. Enter a new one to replace it."
+                  : "API key used to authenticate against the registry."
               }
               slotProps={{
                 input: {
                   endAdornment: (
                     <InputAdornment position="end">
                       {isEditMode && existingRegistry?.hasApiKey && !apiKey && (
-                        <Chip label="Key gesetzt" size="small" color="success" sx={{mr: 1}} />
+                        <Chip label="Key set" size="small" color="success" sx={{mr: 1}} />
                       )}
                       <IconButton size="small" onClick={() => setShowApiKey((s) => !s)}>
                         {showApiKey ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
@@ -171,13 +177,13 @@ function RegistryFormPage() {
 
           {isError && (
             <Alert severity="error" sx={{mt: 2}}>
-              Fehler beim Speichern. Bitte Eingaben prüfen.
+              Saving failed. Check your input.
             </Alert>
           )}
 
           <Box sx={{mt: 3, display: "flex", justifyContent: "flex-end", gap: 2}}>
             <Button component={Link} to={createRoute("/registries")} variant="outlined">
-              Abbrechen
+              Cancel
             </Button>
             <Button
               variant="contained"
@@ -185,7 +191,7 @@ function RegistryFormPage() {
               onClick={handleSubmit}
               disabled={!isValid || isPending}
             >
-              {isEditMode ? "Speichern" : "Hinzufügen"}
+              {isEditMode ? "Save" : "Add"}
             </Button>
           </Box>
         </CardContent>

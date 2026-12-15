@@ -14,7 +14,10 @@
 /* eslint-disable */
 import type { EnvironmentVariableInput } from './EnvironmentVariableInput';
 export type UpdateNetworkRequest = {
-    environmentVariables?: Array<EnvironmentVariableInput>;
-    allowedVersionSuffixes?: Array<string>;
+    environmentVariables?: Array<EnvironmentVariableInput> | null;
+    allowedVersionSuffixes?: Array<string> | null;
+    allowPreReleases?: boolean | null;
+    requireFixedImageTags?: boolean | null;
+    allowDowngrade?: boolean | null;
 };
 

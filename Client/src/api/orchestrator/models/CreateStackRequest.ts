@@ -18,6 +18,6 @@ export type CreateStackRequest = {
     packageId: string;
     version: string;
     envConfig?: Record<string, string>;
-    networkName?: string;
+    networkName: string;
 };
 

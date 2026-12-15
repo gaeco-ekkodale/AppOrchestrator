@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -10,18 +10,23 @@
 
 import { useState } from "react";
 import { useToast } from "@/features/shared/contexts/ToastContext";
-import { StacksService } from "@/api/orchestrator/services/StacksService";
-import { mergeNetworkSharedVariables } from "@/features/networks/sharedVariables";
-import type { NetworkDTO } from "@/api/orchestrator/models/NetworkDTO";
+import { ProjectsService } from "@/api/orchestrator/services/ProjectsService";
+import type { BlueprintRunItem } from "@/api/orchestrator";
+import { useOperationStream } from "@/features/operations/OperationStreamContext";
+import { getApiErrorMessage } from "@/utils/errorMessages";
+import { exportBlueprint } from "../utils/blueprintUtils";
 
 export interface ProjectAppConfig {
   /** Stable id: `${packageId}:${version}` */
   id: string;
-  registryId: string;
+  registryUrl: string;
   packageId: string;
   version: string;
   stackName: string;
-  envConfig: Record<string, string>;
+  /** Values that are not secret; they become part of the blueprint. */
+  env: Record<string, string>;
+  /** Secrets; sent with the run, never part of the blueprint. */
+  secrets: Record<string, string>;
 }
 
 export interface DeployStatus {
@@ -34,28 +39,42 @@ export interface DeployStatus {
   dockerProjectName?: string;
 }
 
+const STATUS_OF_ITEM: Record<string, DeployStatus["status"]> = {
+  Pending: "waiting",
+  Done: "done",
+  Skipped: "done",
+  Failed: "error",
+  RolledBack: "rolled-back",
+  Removed: "rolled-back",
+};
+
 /**
- * Orchestrates multi-step project deployment.
- * - Steps run sequentially.
- * - Apps within a step run in parallel (Promise.allSettled).
- * - On any failure: fully parallel rollback of ALL deployed stacks.
+ * Applies a project as blueprint run on the server.
+ *
+ * The server runs the steps one after the other, backs up what it updates and undoes the whole
+ * run when one package fails, so the page only hands over the blueprint and shows the outcome.
  */
 export function useProjectDeploy() {
   const [statuses, setStatuses] = useState<DeployStatus[]>([]);
   const [isDeploying, setIsDeploying] = useState(false);
   const { showToast } = useToast();
+  const { waitForOperation } = useOperationStream();
 
-  const updateStatus = (id: string, update: Partial<DeployStatus>) => {
+  const showItems = (items: BlueprintRunItem[]) =>
     setStatuses((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...update } : s)),
+      prev.map((s) => {
+        const item = items.find((i) => i.stackName === s.stackName);
+        if (!item) return s;
+        return {
+          ...s,
+          status: STATUS_OF_ITEM[item.state ?? "Pending"] ?? s.status,
+          error: item.error ?? undefined,
+          dockerProjectName: item.projectName,
+        };
+      }),
     );
-  };
 
-  const deploy = async (
-    steps: ProjectAppConfig[][],
-    networkName: string,
-    networks: NetworkDTO[],
-  ) => {
+  const deploy = async (projectName: string, networkName: string, steps: ProjectAppConfig[][]) => {
     const allApps = steps.flat();
     setIsDeploying(true);
     setStatuses(
@@ -64,106 +83,58 @@ export function useProjectDeploy() {
         packageId: a.packageId,
         stackName: a.stackName,
         stepIndex: steps.findIndex((step) => step.some((app) => app.id === a.id)),
-        status: "waiting",
+        status: "deploying",
       })),
     );
 
-    // Track successfully deployed stacks for potential rollback
-    const deployedStacks: Array<{ id: string; dockerProjectName: string }> = [];
-    let failed = false;
+    const blueprint = exportBlueprint(
+      projectName,
+      networkName,
+      steps.map((step) => ({
+        apps: step.map((app) => ({
+          registryUrl: app.registryUrl,
+          packageId: app.packageId,
+          version: app.version,
+          stackName: app.stackName,
+          envOverrides: app.env,
+        })),
+      })),
+    );
+    const secrets = Object.fromEntries(
+      allApps
+        .filter((app) => Object.keys(app.secrets).length > 0)
+        .map((app) => [app.stackName, app.secrets]),
+    );
 
-    for (let stepIdx = 0; stepIdx < steps.length; stepIdx++) {
-      const stepApps = steps[stepIdx];
-      if (stepApps.length === 0) continue;
-
-      // Mark all apps in this step as deploying
-      stepApps.forEach((app) => updateStatus(app.id, { status: "deploying" }));
-
-      // Deploy all apps in this step in parallel
-      const results = await Promise.allSettled(
-        stepApps.map(async (app) => {
-          const mergedEnv = mergeNetworkSharedVariables(
-            networkName,
-            app.envConfig,
-            networks,
-          );
-
-          const result = await StacksService.createStack({
-            stackName: app.stackName,
-            registryId: app.registryId,
-            packageId: app.packageId,
-            version: app.version,
-            envConfig: mergedEnv,
-            networkName,
-          });
-
-          return { app, dockerProjectName: result.dockerProjectName };
-        }),
-      );
-
-      // Process results
-      let stepFailed = false;
-      for (const result of results) {
-        if (result.status === "fulfilled") {
-          const { app, dockerProjectName } = result.value;
-          updateStatus(app.id, { status: "done", dockerProjectName });
-          if (dockerProjectName) {
-            deployedStacks.push({ id: app.id, dockerProjectName });
-          }
-        } else {
-          const appIndex = results.indexOf(result);
-          const app = stepApps[appIndex];
-          const errorMsg = result.reason instanceof Error ? result.reason.message : "Unbekannter Fehler";
-          updateStatus(app.id, { status: "error", error: errorMsg });
-          showToast(`Deployment fehlgeschlagen für ${app.stackName}: ${errorMsg}`, "error");
-          stepFailed = true;
-          failed = true;
-        }
-      }
-
-      if (stepFailed) break; // Stop processing further steps
+    let operationId: string | undefined;
+    try {
+      const operation = await ProjectsService.applyBlueprint(projectName, {
+        name: projectName,
+        blueprint,
+        secrets,
+        prune: false,
+      });
+      operationId = operation.id;
+      if (operationId) await waitForOperation(operationId);
+      showToast("Project deployed.", "success");
+    } catch (err) {
+      const message = getApiErrorMessage(err, "Deploying the project failed.");
+      showToast(message, "error");
+      if (!operationId)
+        setStatuses((prev) => prev.map((s) => ({ ...s, status: "error", error: message })));
     }
 
-    if (failed) {
-      await rollback(deployedStacks);
-      setIsDeploying(false);
-      return;
+    if (operationId) {
+      try {
+        const runs = await ProjectsService.listBlueprintRuns(projectName);
+        const run = runs.find((r) => r.operationId === operationId);
+        if (run?.items) showItems(run.items);
+      } catch {
+        // The toast already says how the run ended; the per-stack view is a bonus.
+      }
     }
 
     setIsDeploying(false);
-    showToast("Projekt erfolgreich deployt!", "success");
-  };
-
-  const rollback = async (
-    deployedStacks: Array<{ id: string; dockerProjectName: string }>,
-  ) => {
-    if (deployedStacks.length === 0) return;
-
-    showToast("Rollback wird durchgeführt...", "warning");
-
-    // Mark all as rolling-back in parallel
-    setStatuses((prev) =>
-      prev.map((s) =>
-        deployedStacks.some((d) => d.id === s.id)
-          ? { ...s, status: "rolling-back" }
-          : s,
-      ),
-    );
-
-    // Rollback all stacks in parallel
-    await Promise.allSettled(
-      deployedStacks.map(async ({ id, dockerProjectName }) => {
-        try {
-          await StacksService.deleteStack(dockerProjectName);
-          updateStatus(id, { status: "rolled-back" });
-        } catch (err) {
-          const errorMsg = err instanceof Error ? err.message : "Unbekannter Fehler";
-          showToast(`Rollback fehlgeschlagen für ${dockerProjectName}: ${errorMsg}`, "error");
-        }
-      }),
-    );
-
-    showToast("Rollback abgeschlossen", "info");
   };
 
   return { deploy, statuses, isDeploying };

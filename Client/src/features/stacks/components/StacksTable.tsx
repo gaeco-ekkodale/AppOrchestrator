@@ -33,14 +33,16 @@ import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import DeleteIcon from "@mui/icons-material/Delete";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
+import LockIcon from "@mui/icons-material/Lock";
 import SystemUpdateAltIcon from "@mui/icons-material/SystemUpdateAlt";
-import {StackSource, type StackDTO} from "@/api/orchestrator";
+import {OperationState, StackSource, type StackDTO} from "@/api/orchestrator";
+import {operationKindLabel} from "@/features/operations/operationLabels";
 import {StackStatusChip} from "./StackStatusChip";
 import {StackContainersPanel} from "./StackContainersPanel";
 import {AppIcon} from "@/features/store/components";
 import {createRoute} from "@/utils/routing";
 import type {StackSelection} from "../hooks/useStackSelection";
-import {canMutate, canRestart, canStart, canStop} from "../stackStatus";
+import {canMutate, canRestart, canStart, canStop, hasRunningOperation} from "../stackStatus";
 
 interface StacksTableProps {
   stacks: StackDTO[];
@@ -176,13 +178,13 @@ export function StacksTable({
         <TableHead>
           <TableRow sx={{"& th": {fontWeight: "bold", bgcolor: "grey.50"}}}>
             <TableCell padding="checkbox" align="center">
-              <Tooltip title={selection.allSelected ? "Auswahl aufheben" : "Alle auswählen"}>
+              <Tooltip title={selection.allSelected ? "Clear selection" : "Select all"}>
                 <Checkbox
                   size="small"
                   checked={selection.allSelected}
                   indeterminate={selection.someSelected}
                   onChange={selection.toggleAll}
-                  slotProps={{input: {"aria-label": "Alle Stacks auswählen"}}}
+                  slotProps={{input: {"aria-label": "Select all stacks"}}}
                 />
               </Tooltip>
             </TableCell>
@@ -193,7 +195,7 @@ export function StacksTable({
             <TableCell sx={{width: 130}}>Version</TableCell>
             <TableCell sx={{minWidth: 170}}>Registry</TableCell>
             <TableCell sx={{width: "10%"}}>Status</TableCell>
-            <TableCell sx={{width: "9%"}}>Erstellt</TableCell>
+            <TableCell sx={{width: "9%"}}>Created</TableCell>
             <TableCell align="right" sx={{width: 188}}>
               Aktionen
             </TableCell>
@@ -204,10 +206,11 @@ export function StacksTable({
             const rowBusy = isBusyStack?.(stack.dockerProjectName!) ?? false;
             const isExpanded = expanded.has(stack.dockerProjectName!);
             const updateVersion = updateAvailableStackIds?.get(stack.dockerProjectName!);
-            const startDisabled = !canStart(stack.status);
-            const stopDisabled = !canStop(stack.status);
-            const restartDisabled = !canRestart(stack.status);
-            const mutateDisabled = !canMutate(stack.status);
+            const startDisabled = !canStart(stack);
+            const stopDisabled = !canStop(stack);
+            const restartDisabled = !canRestart(stack);
+            const mutateDisabled = !canMutate(stack);
+            const operationRunning = hasRunningOperation(stack);
             const detailPath = createRoute(`/stacks/${stack.dockerProjectName}`);
             const isChecked = selection.isSelected(stack.dockerProjectName!);
 
@@ -225,7 +228,7 @@ export function StacksTable({
                       checked={isChecked}
                       onChange={() => selection.toggle(stack.dockerProjectName!)}
                       slotProps={{
-                        input: {"aria-label": `${stack.stackName ?? ""} auswählen`},
+                        input: {"aria-label": `Select ${stack.stackName ?? ""}`},
                       }}
                     />
                   </TableCell>
@@ -275,22 +278,22 @@ export function StacksTable({
                     <Typography
                       component={Link}
                       to={detailPath}
-                      fontWeight="medium"
                       sx={{
+                        fontWeight: "medium",
                         color: "inherit",
                         textDecoration: "none",
                         wordBreak: "break-word",
                         display: "block",
-                        ...stretchedLinkSx,
-                      }}
-                    >
+                        ...stretchedLinkSx
+                      }}>
                       {stack.stackName}
                     </Typography>
                     <Typography
                       variant="caption"
-                      color="text.secondary"
-                      sx={{wordBreak: "break-word"}}
-                    >
+                      sx={{
+                        color: "text.secondary",
+                        wordBreak: "break-word"
+                      }}>
                       {stack.dockerProjectName}
                     </Typography>
                   </TableCell>
@@ -309,9 +312,10 @@ export function StacksTable({
                     ) : (
                       <Typography
                         variant="body2"
-                        color="text.primary"
-                        sx={{wordBreak: "break-word"}}
-                      >
+                        sx={{
+                          color: "text.primary",
+                          wordBreak: "break-word"
+                        }}>
                         {getPackageDisplay(stack)}
                       </Typography>
                     )}
@@ -326,7 +330,7 @@ export function StacksTable({
                       </Typography>
                       {updateVersion && (
                         <Tooltip
-                          title={`Update verfügbar: ${stack.packageVersion ?? "–"} → ${updateVersion}`}
+                          title={`Update available: ${stack.packageVersion ?? "–"} → ${updateVersion}`}
                         >
                           <SystemUpdateAltIcon
                             fontSize="small"
@@ -352,7 +356,18 @@ export function StacksTable({
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    <StackStatusChip status={stack.status} />
+                    <StackStatusChip
+                      status={stack.status}
+                      operationId={stack.lastOperationId}
+          warnings={stack.lastOperationWarnings}
+                    />
+                    {stack.blockingOperation?.state === OperationState.INTERRUPTED && (
+                      <Tooltip
+                        title={`Gesperrt: ${operationKindLabel(stack.blockingOperation.kind)} wurde unterbrochen. Im Stack prüfen und freigeben.`}
+                      >
+                        <LockIcon color="warning" fontSize="small" sx={{ml: 0.5, verticalAlign: "middle"}} />
+                      </Tooltip>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">{getCreatedDisplay(stack.createdAt)}</Typography>
@@ -361,7 +376,15 @@ export function StacksTable({
                   {/* Actions — sit above the row link so they don't navigate */}
                   <TableCell align="right" sx={{whiteSpace: "nowrap", ...aboveRowLinkSx}}>
                     {rowBusy && <CircularProgress size={18} thickness={5} sx={{mx: 1}} />}
-                    <Tooltip title={startDisabled ? "Stack läuft bereits" : "Starten"}>
+                    <Tooltip
+                      title={
+                        operationRunning
+                          ? "An action is already running"
+                          : startDisabled
+                            ? "The stack is already running"
+                            : "Start"
+                      }
+                    >
                       <span>
                         <IconButton
                           size="small"
@@ -374,7 +397,15 @@ export function StacksTable({
                       </span>
                     </Tooltip>
 
-                    <Tooltip title={stopDisabled ? "Stack ist bereits gestoppt" : "Stoppen"}>
+                    <Tooltip
+                      title={
+                        operationRunning
+                          ? "An action is already running"
+                          : stopDisabled
+                            ? "The stack is already stopped"
+                            : "Stop"
+                      }
+                    >
                       <span>
                         <IconButton
                           size="small"
@@ -387,7 +418,15 @@ export function StacksTable({
                       </span>
                     </Tooltip>
 
-                    <Tooltip title={restartDisabled ? "Nicht verfügbar" : "Neu starten"}>
+                    <Tooltip
+                      title={
+                        operationRunning
+                          ? "An action is already running"
+                          : restartDisabled
+                            ? "Not available"
+                            : "Restart"
+                      }
+                    >
                       <span>
                         <IconButton
                           size="small"
@@ -400,7 +439,7 @@ export function StacksTable({
                       </span>
                     </Tooltip>
 
-                    <Tooltip title="Löschen">
+                    <Tooltip title={operationRunning ? "An action is already running" : "Delete"}>
                       <span>
                         <IconButton
                           size="small"

@@ -18,8 +18,8 @@ import {
 /**
  * Promotes a single variable to the shared variables of one network.
  *
- * The update endpoint uses replace semantics, so the current shared variables and version
- * suffixes are read from the cached network and sent back together with the new entry.
+ * The variables are replaced as a whole, so the current ones are read from the cached network
+ * and sent back together with the new entry; stored secrets go without value and keep theirs.
  */
 export function useAddSharedVariable(networkName?: string) {
   const {networks} = useNetworks();
@@ -27,10 +27,10 @@ export function useAddSharedVariable(networkName?: string) {
 
   const mutation = useUpdateNetworkMutation(
     undefined,
-    "Variable zu den geteilten Variablen hinzugefügt",
+    "Variable added to the shared variables",
   );
 
-  const add = (key: string, value: string, onAdded?: () => void) => {
+  const add = (key: string, value: string, isSecret: boolean, onAdded?: () => void) => {
     const trimmedKey = key.trim();
     if (!network?.name || !trimmedKey) return;
 
@@ -41,9 +41,8 @@ export function useAddSharedVariable(networkName?: string) {
         name: network.name,
         environmentVariables: toNetworkEnvironmentVariables([
           ...others,
-          {key: trimmedKey, value},
+          {key: trimmedKey, value, isSecret},
         ]),
-        allowedVersionSuffixes: network.allowedVersionSuffixes ?? [],
       },
       {onSuccess: () => onAdded?.()},
     );

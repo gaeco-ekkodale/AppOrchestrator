@@ -27,16 +27,6 @@ interface StackContainersPanelProps {
   hideHeader?: boolean;
 }
 
-function stateColor(
-  state?: string,
-): "success" | "error" | "warning" | "default" {
-  const s = state?.toLowerCase();
-  if (s === "running") return "success";
-  if (s === "exited" || s === "dead") return "error";
-  if (s === "paused") return "warning";
-  return "default";
-}
-
 export function StackContainersPanel({
   stackId,
   projectName,
@@ -81,15 +71,19 @@ export function StackContainersPanel({
         {!hideHeader && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
             <MemoryIcon color="action" fontSize="small" />
-            <Typography variant="h6" fontWeight="bold">
+            <Typography variant="h6" sx={{
+              fontWeight: "bold"
+            }}>
               Container
             </Typography>
           </Box>
         )}
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, p: 1 }}>
           <CircularProgress size={16} />
-          <Typography variant="body2" color="text.secondary">
-            Container werden geladen …
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
+            Loading containers …
           </Typography>
         </Box>
       </>
@@ -102,14 +96,21 @@ export function StackContainersPanel({
         {!hideHeader && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
             <MemoryIcon color="action" fontSize="small" />
-            <Typography variant="h6" fontWeight="bold">
+            <Typography variant="h6" sx={{
+              fontWeight: "bold"
+            }}>
               Container
             </Typography>
             <Chip label="0" size="small" />
           </Box>
         )}
-        <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
-          Keine Container gefunden.
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            p: 1
+          }}>
+          No containers found.
         </Typography>
       </>
     );
@@ -120,7 +121,9 @@ export function StackContainersPanel({
       {!hideHeader && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
           <MemoryIcon color="action" fontSize="small" />
-          <Typography variant="h6" fontWeight="bold">
+          <Typography variant="h6" sx={{
+            fontWeight: "bold"
+          }}>
             Container
           </Typography>
           <Chip label={containers.length} size="small" />
@@ -132,7 +135,6 @@ export function StackContainersPanel({
         busyContainerId={busyContainerId}
         canManageContainers={canManageContainers}
         showPorts={showPorts}
-        getStateColor={stateColor}
         onStart={(containerId) => void doContainerAction("start", containerId)}
         onStop={(containerId) => void doContainerAction("stop", containerId)}
         onLogs={(container) => setLogsContainer(container)}

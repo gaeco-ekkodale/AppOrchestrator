@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -26,7 +26,8 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import StopIcon from "@mui/icons-material/Stop";
 import ArticleIcon from "@mui/icons-material/Article";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import type { ContainerDTO } from "@/api/orchestrator";
+import { ContainerState, type ContainerDTO } from "@/api/orchestrator";
+import { isContainerUp } from "../containerState";
 
 interface CompactStackContainersTableProps {
   containers: ContainerDTO[];
@@ -34,12 +35,52 @@ interface CompactStackContainersTableProps {
   canManageContainers: boolean;
   /** Show the Ports column. Enable on the detail page, disable in the overview list. */
   showPorts?: boolean;
-  getStateColor: (
-    state?: string,
-  ) => "success" | "error" | "warning" | "default";
   onStart: (containerId?: string) => void;
   onStop: (containerId?: string) => void;
   onLogs: (container: ContainerDTO) => void;
+}
+
+/**
+ * Colour per container state. The state already folds in the healthcheck result, so this
+ * is the only state indicator a row needs.
+ */
+const STATE_COLORS: Record<
+  ContainerState,
+  "success" | "error" | "warning" | "info" | "default"
+> = {
+  [ContainerState.HEALTHY]: "success",
+  [ContainerState.RUNNING]: "success",
+  [ContainerState.STARTING]: "info",
+  [ContainerState.RESTARTING]: "info",
+  [ContainerState.CREATED]: "info",
+  [ContainerState.REMOVING]: "info",
+  [ContainerState.UNHEALTHY]: "warning",
+  [ContainerState.PAUSED]: "warning",
+  [ContainerState.EXITED]: "default",
+  [ContainerState.DEAD]: "error",
+  [ContainerState.UNKNOWN]: "default",
+};
+
+/**
+ * Detail behind the state chip: Docker's own status line (which carries the uptime the
+ * state value drops) and, when a healthcheck failed, its last output.
+ */
+function ContainerTooltip({ container }: { container: ContainerDTO }) {
+  const status = container.status?.trim();
+  const health = container.healthMessage?.trim();
+
+  if (!status && !health) return <>No status reported</>;
+
+  return (
+    <>
+      {status}
+      {health && (
+        <Box component="span" sx={{ display: "block", mt: 1, fontFamily: "monospace" }}>
+          {health}
+        </Box>
+      )}
+    </>
+  );
 }
 
 /** Strip the IP/interface prefix from a Docker port string.
@@ -56,7 +97,6 @@ export function CompactStackContainersTable({
   busyContainerId,
   canManageContainers,
   showPorts = false,
-  getStateColor,
   onStart,
   onStop,
   onLogs,
@@ -121,13 +161,21 @@ export function CompactStackContainersTable({
                 </Typography>
               </TableCell>
               <TableCell>
-                <Chip
-                  label={container.state ?? "unknown"}
-                  size="small"
-                  color={getStateColor(container.state)}
-                  variant="outlined"
-                  sx={{ fontSize: "0.7rem", height: 20 }}
-                />
+                {/* Docker's own status line carries the uptime the state value drops,
+                    plus the last healthcheck output when the container is unhealthy. */}
+                <Tooltip title={<ContainerTooltip container={container} />}>
+                  <Chip
+                    label={container.state ?? ContainerState.UNKNOWN}
+                    size="small"
+                    color={
+                      container.state
+                        ? STATE_COLORS[container.state] ?? "default"
+                        : "default"
+                    }
+                    variant="outlined"
+                    sx={{ fontSize: "0.7rem", height: 20 }}
+                  />
+                </Tooltip>
               </TableCell>
               <TableCell sx={{ overflow: "hidden" }}>
                 {showPorts &&
@@ -157,9 +205,9 @@ export function CompactStackContainersTable({
 
                   <Tooltip
                     title={
-                      container.state?.toLowerCase() === "running"
-                        ? "Container läuft bereits"
-                        : "Starten"
+                      isContainerUp(container.state)
+                        ? "The container is already running"
+                        : "Start"
                     }
                   >
                     <span>
@@ -169,7 +217,7 @@ export function CompactStackContainersTable({
                         disabled={
                           !canManageContainers ||
                           busyContainerId === container.id ||
-                          container.state?.toLowerCase() === "running"
+                          isContainerUp(container.state)
                         }
                         onClick={() => onStart(container.id)}
                       >
@@ -180,9 +228,9 @@ export function CompactStackContainersTable({
 
                   <Tooltip
                     title={
-                      container.state?.toLowerCase() === "running"
-                        ? "Stoppen"
-                        : "Container ist bereits gestoppt"
+                      isContainerUp(container.state)
+                        ? "Stop"
+                        : "The container is already stopped"
                     }
                   >
                     <span>
@@ -192,7 +240,7 @@ export function CompactStackContainersTable({
                         disabled={
                           !canManageContainers ||
                           busyContainerId === container.id ||
-                          container.state?.toLowerCase() !== "running"
+                          !isContainerUp(container.state)
                         }
                         onClick={() => onStop(container.id)}
                       >
@@ -214,8 +262,7 @@ export function CompactStackContainersTable({
                     </span>
                   </Tooltip>
 
-                  {container.traefikUrl &&
-                  container.state?.toLowerCase() === "running" ? (
+                  {container.traefikUrl && isContainerUp(container.state) ? (
                     <Tooltip title={container.traefikUrl}>
                       <IconButton
                         size="small"

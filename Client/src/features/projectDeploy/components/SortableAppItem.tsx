@@ -66,7 +66,13 @@ export function AppItemCard({
       </Box>
 
       {/* Step index */}
-      <Typography variant="caption" color="text.disabled" sx={{ minWidth: 16, flexShrink: 0 }}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.disabled",
+          minWidth: 16,
+          flexShrink: 0
+        }}>
         {index}.
       </Typography>
 
@@ -76,16 +82,20 @@ export function AppItemCard({
       {/* App info */}
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-          <Typography variant="body2" fontWeight="bold" noWrap>
+          <Typography variant="body2" noWrap sx={{
+            fontWeight: "bold"
+          }}>
             {app.name}
           </Typography>
           {alreadyDeployed && (
-            <Tooltip title="Bereits in dieser Umgebung deployt">
+            <Tooltip title="Already deployed in this environment">
               <WarningAmberIcon fontSize="small" sx={{ color: "warning.main", flexShrink: 0 }} />
             </Tooltip>
           )}
         </Box>
-        <Typography variant="caption" color="text.secondary" noWrap>
+        <Typography variant="caption" noWrap sx={{
+          color: "text.secondary"
+        }}>
           {app.packageId}
         </Typography>
       </Box>

@@ -12,13 +12,20 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { ContainerState } from './ContainerState';
 export type ContainerDTO = {
     id?: string;
     name?: string;
     service?: string;
     image?: string;
-    state?: string;
+    state?: ContainerState;
     status?: string;
+    exitCode?: number | null;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+    restartCount?: number | null;
+    failingStreak?: number | null;
+    healthMessage?: string | null;
     ports?: Array<string>;
     traefikUrl?: string | null;
 };

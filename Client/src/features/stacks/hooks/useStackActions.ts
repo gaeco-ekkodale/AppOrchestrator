@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -11,20 +11,22 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { StacksService } from "@/api/orchestrator";
+import { StackStatus, StacksService } from "@/api/orchestrator";
+import { useFollowOperation } from "@/features/operations/useFollowOperation";
 import { useToast } from "@/features/shared/contexts/ToastContext";
-import { stacksQueryKeys } from "@/features/stacks/queries";
+import { markStackStatus, stacksQueryKeys } from "@/features/stacks/queries";
 import { createRoute } from "@/utils/routing";
 import { getApiErrorMessage } from "@/utils/errorMessages";
 
 /**
- * Shared stack lifecycle mutations (start / stop / restart / delete / clone).
+ * Shared stack lifecycle mutations (start / stop / restart / delete / clone / renew credentials).
  * Used by both StacksPage (list) and StackDetailPage (detail).
  */
 export function useStackActions(projectName?: string) {
   const {showToast} = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const follow = useFollowOperation();
 
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const addBusy = (id: string) => setBusyIds((prev) => new Set(prev).add(id));
@@ -44,62 +46,91 @@ export function useStackActions(projectName?: string) {
   };
 
   const startMutation = useMutation({
-    mutationFn: (id: string) => StacksService.startStack(id),
+    mutationFn: (id: string) => follow(StacksService.startStack(id)),
     onMutate: addBusy,
-    onSettled: (_, __, id) => removeBusy(id),
+    onSettled: (_, __, id) => {
+      removeBusy(id);
+      // Refresh either way: a failed start can still have changed the stack.
+      invalidate();
+    },
     onSuccess: () => {
       showToast("Stack gestartet", "success");
       invalidate();
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Starten"), "error"),
+      showToast(getApiErrorMessage(err, "Start failed"), "error"),
   });
 
   const stopMutation = useMutation({
-    mutationFn: (id: string) => StacksService.stopStack(id),
+    mutationFn: (id: string) => follow(StacksService.stopStack(id)),
     onMutate: addBusy,
-    onSettled: (_, __, id) => removeBusy(id),
+    onSettled: (_, __, id) => {
+      removeBusy(id);
+      invalidate();
+    },
     onSuccess: () => {
       showToast("Stack gestoppt", "success");
       invalidate();
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Stoppen"), "error"),
+      showToast(getApiErrorMessage(err, "Stop failed"), "error"),
   });
 
   const restartMutation = useMutation({
-    mutationFn: (id: string) => StacksService.restartStack(id),
+    mutationFn: (id: string) => follow(StacksService.restartStack(id)),
     onMutate: addBusy,
-    onSettled: (_, __, id) => removeBusy(id),
+    onSettled: (_, __, id) => {
+      removeBusy(id);
+      invalidate();
+    },
     onSuccess: () => {
       showToast("Stack neu gestartet", "success");
       invalidate();
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Neustart"), "error"),
+      showToast(getApiErrorMessage(err, "Restart failed"), "error"),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => StacksService.deleteStack(id),
-    onMutate: addBusy,
-    onSettled: (_, __, id) => removeBusy(id),
-    onSuccess: () => {
-      showToast("Stack gelöscht", "success");
-      invalidate();
-      navigate(createRoute("/stacks"));
+    mutationFn: (id: string) => follow(StacksService.deleteStack(id)),
+    onMutate: (id: string) => {
+      addBusy(id);
+      // The chip says "Deleting" from the click onwards. The row itself stays until the stack
+      // is actually gone - tearing containers down takes a while, and watching it happen is
+      // the point of having a state at all.
+      markStackStatus(queryClient, id, StackStatus.DELETING);
     },
+    onSettled: (_, __, id) => {
+      removeBusy(id);
+      // Either way: gone if it worked, back with its real state if it did not.
+      invalidate();
+    },
+    onSuccess: () => showToast("Stack deleted", "success"),
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Löschen"), "error"),
+      showToast(getApiErrorMessage(err, "Delete failed"), "error"),
   });
 
   const deleteVolumesMutation = useMutation({
-    mutationFn: (id: string) => StacksService.deleteStackVolumes(id),
+    mutationFn: (id: string) => follow(StacksService.deleteStackVolumes(id)),
+    onSettled: () => invalidate(),
     onSuccess: () => {
-      showToast("Volumes gelöscht", "success");
-      invalidate();
+      showToast("Volumes deleted", "success");
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Löschen der Volumes"), "error"),
+      showToast(getApiErrorMessage(err, "Deleting the volumes failed"), "error"),
+  });
+
+  // New credentials from the platform host, then a redeploy so the containers start with them.
+  const renewCredentialsMutation = useMutation({
+    mutationFn: (id: string) => follow(StacksService.renewStackCredentials(id)),
+    onMutate: addBusy,
+    onSettled: (_, __, id) => {
+      removeBusy(id);
+      invalidate();
+    },
+    onSuccess: () => showToast("Secret erneuert, Stack neu ausgerollt", "success"),
+    onError: (err: unknown) =>
+      showToast(getApiErrorMessage(err, "Secret erneuern fehlgeschlagen"), "error"),
   });
 
   const cloneMutation = useMutation({
@@ -116,12 +147,10 @@ export function useStackActions(projectName?: string) {
       showToast("Stack geklont", "success");
       invalidate();
       if (data.dockerProjectName)
-        navigate(createRoute(`/stacks/${data.dockerProjectName}`), {
-          state: { openConfig: true },
-        });
+        navigate(createRoute(`/stacks/${data.dockerProjectName}`));
     },
     onError: (err: unknown) =>
-      showToast(getApiErrorMessage(err, "Fehler beim Klonen"), "error"),
+      showToast(getApiErrorMessage(err, "Clone failed"), "error"),
   });
 
   const isBusyStack = (id: string) => busyIds.has(id);
@@ -134,6 +163,7 @@ export function useStackActions(projectName?: string) {
     deleteMutation,
     deleteVolumesMutation,
     cloneMutation,
+    renewCredentialsMutation,
     isBusy,
     isBusyStack,
   };

@@ -77,7 +77,9 @@ function StacksPage() {
           <Box sx={{display: "flex", alignItems: "center", gap: 1.5}}>
             <LayersIcon color="primary" />
             <Box sx={{display: "flex", alignItems: "baseline", gap: 1}}>
-              <Typography variant="h5" fontWeight="bold">
+              <Typography variant="h5" sx={{
+                fontWeight: "bold"
+              }}>
                 Stacks
               </Typography>
               <Chip
@@ -103,14 +105,14 @@ function StacksPage() {
             <TextField
               select
               size="small"
-              label="Typ"
+              label="Type"
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)}
               sx={{width: 160}}
             >
-              <MenuItem value="all">Alle</MenuItem>
+              <MenuItem value="all">All</MenuItem>
               <MenuItem value="managed">Managed</MenuItem>
-              <MenuItem value="external">Nur Extern</MenuItem>
+              <MenuItem value="external">External only</MenuItem>
             </TextField>
 
             <TextField
@@ -121,7 +123,7 @@ function StacksPage() {
               onChange={(e) => setEnvironmentFilter(e.target.value)}
               sx={{width: 180}}
             >
-              <MenuItem value="">Alle Environments</MenuItem>
+              <MenuItem value="">All environments</MenuItem>
               {networks.map((n) => (
                 <MenuItem key={n.name} value={n.name ?? ""}>
                   {n.name}
@@ -152,7 +154,7 @@ function StacksPage() {
               startIcon={<AddIcon />}
               sx={{whiteSpace: "nowrap"}}
             >
-              Deployen
+              Deploy
             </Button>
           </Box>
         </Box>
@@ -160,7 +162,7 @@ function StacksPage() {
 
       {error && (
         <Alert severity="error" sx={{mb: 3}}>
-          {getApiErrorMessage(error, "Fehler beim Laden der Stacks")}
+          {getApiErrorMessage(error, "The stacks could not be loaded")}
         </Alert>
       )}
 
@@ -169,8 +171,10 @@ function StacksPage() {
       {stacks.length === 0 ? (
         <Paper sx={{p: 6, textAlign: "center"}}>
           <LayersIcon sx={{fontSize: 64, color: "text.secondary", mb: 2}} />
-          <Typography variant="h6" color="text.secondary" gutterBottom>
-            Keine Stacks vorhanden
+          <Typography variant="h6" gutterBottom sx={{
+            color: "text.secondary"
+          }}>
+            No stacks yet
           </Typography>
           <Button
             component={Link}
@@ -179,13 +183,15 @@ function StacksPage() {
             startIcon={<AddIcon />}
             sx={{mt: 1}}
           >
-            Ersten Stack deployen
+            Deploy your first stack
           </Button>
         </Paper>
       ) : filtered.length === 0 ? (
         <Paper sx={{p: 4, textAlign: "center"}}>
-          <Typography variant="body1" color="text.secondary">
-            Keine Stacks für die gewählten Filter gefunden.
+          <Typography variant="body1" sx={{
+            color: "text.secondary"
+          }}>
+            No stacks match the chosen filters.
           </Typography>
         </Paper>
       ) : (
@@ -205,12 +211,13 @@ function StacksPage() {
       <DeleteStackDialog
         open={!!deleteTarget}
         stackName={deleteTarget?.name}
-        loading={deleteMutation.isPending}
-        onConfirm={() =>
-          deleteMutation.mutate(deleteTarget!.projectName, {
-            onSuccess: () => setDeleteTarget(null),
-          })
-        }
+        onConfirm={() => {
+          // Closing here rather than on success: the deletion runs in the queue and the row
+          // reports its own progress, so there is nothing left for the dialog to wait for -
+          // and waiting would block the next stack until this one is done.
+          deleteMutation.mutate(deleteTarget!.projectName);
+          setDeleteTarget(null);
+        }}
         onClose={() => setDeleteTarget(null)}
       />
     </Container>

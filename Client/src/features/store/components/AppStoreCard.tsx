@@ -58,15 +58,18 @@ export function AppStoreCard({ app, onClick }: AppStoreCardProps) {
           <Box sx={{ display: "flex", gap: 1.5, alignItems: "center" }}>
             <AppIcon name={app.name} iconUrl={app.iconUrl} size={48} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography fontWeight="bold" noWrap>
+              <Typography noWrap sx={{
+                fontWeight: "bold"
+              }}>
                 {app.name}
               </Typography>
               <Typography
                 variant="caption"
-                color="text.secondary"
                 noWrap
-                sx={{ display: "block" }}
-              >
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
                 {app.packageId}
               </Typography>
             </Box>
@@ -76,15 +79,14 @@ export function AppStoreCard({ app, onClick }: AppStoreCardProps) {
           {app.description ? (
             <Typography
               variant="body2"
-              color="text.secondary"
               sx={{
+                color: "text.secondary",
                 display: "-webkit-box",
                 WebkitLineClamp: 3,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
-                flexGrow: 1,
-              }}
-            >
+                flexGrow: 1
+              }}>
               {app.description}
             </Typography>
           ) : (

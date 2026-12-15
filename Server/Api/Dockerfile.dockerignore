@@ -1,0 +1,16 @@
+# Applies to Server/Api/Dockerfile only (build context = repository root).
+# Everything is excluded except what the Dockerfile copies.
+*
+!Directory.Build.props
+!Directory.Packages.props
+!Server/Api/
+!Server/Infrastructure/
+!Server/Domain/
+!Server/Abstractions/
+!Server/Module.Mfe/
+!Server/Module.Platform/
+**/bin
+**/obj
+**/*.*proj.user
+**/.vs
+**/.vscode

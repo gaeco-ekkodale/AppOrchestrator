@@ -10,10 +10,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { envSchemaQueryOptions } from "../queries";
-import type { EnvSchemaField } from "../registryApiClient";
+import type { EnvGroup, EnvSchemaField } from "../envSchema";
 
 export interface UseEnvSchemaResult {
   schema: EnvSchemaField[];
+  /** Declared groups in form order; empty when the schema declares none. */
+  groups: EnvGroup[];
   isLoading: boolean;
   error: unknown;
 }
@@ -28,7 +30,8 @@ export function useEnvSchema(
   );
 
   return {
-    schema: data ?? [],
+    schema: data?.fields ?? [],
+    groups: data?.groups ?? [],
     isLoading,
     error,
   };

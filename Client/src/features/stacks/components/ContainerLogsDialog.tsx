@@ -44,12 +44,12 @@ const LOG_RANGE_OPTIONS: Array<{
   label: string;
   minutes: number | null;
 }> = [
-  { key: "5m", label: "Letzte 5 Minuten", minutes: 5 },
-  { key: "15m", label: "Letzte 15 Minuten", minutes: 15 },
-  { key: "1h", label: "Letzte 1 Stunde", minutes: 60 },
-  { key: "6h", label: "Letzte 6 Stunden", minutes: 360 },
-  { key: "24h", label: "Letzte 24 Stunden", minutes: 1440 },
-  { key: "all", label: "Alles (begrenzt)", minutes: null },
+  { key: "5m", label: "Last 5 minutes", minutes: 5 },
+  { key: "15m", label: "Last 15 minutes", minutes: 15 },
+  { key: "1h", label: "Last hour", minutes: 60 },
+  { key: "6h", label: "Last 6 hours", minutes: 360 },
+  { key: "24h", label: "Last 24 hours", minutes: 1440 },
+  { key: "all", label: "Everything (capped)", minutes: null },
 ];
 
 const INITIAL_TAIL = 600;
@@ -147,7 +147,7 @@ export function ContainerLogsDialog({
         }
       } catch {
         if (!disposed && initial) {
-          showToast("Logs konnten nicht geladen werden", "error");
+          showToast("The logs could not be loaded", "error");
         }
       } finally {
         if (!disposed) {
@@ -214,11 +214,11 @@ export function ContainerLogsDialog({
           }}
         >
           <FormControl size="small" sx={{ minWidth: 220 }}>
-            <InputLabel id="logs-range-label">Zeitraum</InputLabel>
+            <InputLabel id="logs-range-label">Range</InputLabel>
             <Select
               labelId="logs-range-label"
               value={selectedRange}
-              label="Zeitraum"
+              label="Range"
               onChange={(event) =>
                 setSelectedRange(event.target.value as LogRangeKey)
               }
@@ -232,18 +232,21 @@ export function ContainerLogsDialog({
           </FormControl>
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ alignSelf: "center" }}
-          >
-            Große Logs werden serverseitig begrenzt geladen.
+            sx={{
+              color: "text.secondary",
+              alignSelf: "center"
+            }}>
+            Large logs are capped on the server.
           </Typography>
         </Box>
 
         {isLoading ? (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, py: 1 }}>
             <CircularProgress size={16} />
-            <Typography variant="body2" color="text.secondary">
-              Logs werden geladen …
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              Loading logs …
             </Typography>
           </Box>
         ) : (
@@ -265,8 +268,10 @@ export function ContainerLogsDialog({
             }}
           >
             {logLines.length === 0 ? (
-              <Typography variant="body2" color="grey.400">
-                Keine Logs vorhanden.
+              <Typography variant="body2" sx={{
+                color: "grey.400"
+              }}>
+                No logs yet.
               </Typography>
             ) : (
               logLines.map((line, index) => (
@@ -279,16 +284,18 @@ export function ContainerLogsDialog({
         )}
 
         <Box sx={{ mt: 1, display: "flex", justifyContent: "space-between" }}>
-          <Typography variant="caption" color="text.secondary">
-            Polling: {isPolling ? "aktiv" : "idle"} · Auto-Scroll:{" "}
-            {isAutoScrollEnabled ? "an" : "aus"}
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
+            Polling: {isPolling ? "active" : "idle"} · Auto-scroll:{" "}
+            {isAutoScrollEnabled ? "on" : "off"}
           </Typography>
           <Box sx={{ display: "flex", gap: 1 }}>
             <Button size="small" variant="outlined" onClick={scrollToEnd}>
-              Zum Ende
+              Jump to end
             </Button>
             <Button onClick={onClose} size="small" variant="outlined">
-              Schließen
+              Close
             </Button>
           </Box>
         </Box>

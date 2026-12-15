@@ -37,22 +37,22 @@ export function DeleteStackVolumesDialog({
 }: Props) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Volumes löschen</DialogTitle>
+      <DialogTitle>Delete volumes</DialogTitle>
       <DialogContent>
         <DialogContentText>
-          Möchtest du alle Volumes des Stacks <strong>{stackName}</strong> wirklich
-          löschen? Die gespeicherten Daten gehen unwiderruflich verloren.
+          Really delete every volume of the stack <strong>{stackName}</strong>? The
+          stored data is lost for good.
         </DialogContentText>
         {isRunning && (
           <DialogContentText sx={{mt: 1, color: "warning.main"}}>
-            Der Stack läuft noch und wird vor dem Löschen der Volumes automatisch
-            gestoppt.
+            The stack is still running and is stopped automatically before its volumes are
+            deleted.
           </DialogContentText>
         )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={loading}>
-          Abbrechen
+          Cancel
         </Button>
         <Button
           onClick={onConfirm}
@@ -61,7 +61,7 @@ export function DeleteStackVolumesDialog({
           disabled={loading}
           startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
-          Volumes löschen
+          Delete volumes
         </Button>
       </DialogActions>
     </Dialog>

@@ -71,7 +71,9 @@ export function AppDeployHeader({
               flexWrap: "wrap",
             }}
           >
-            <Typography variant="h5" fontWeight="bold">
+            <Typography variant="h5" sx={{
+              fontWeight: "bold"
+            }}>
               {displayName}
             </Typography>
             <Chip label={`v${version}`} size="small" color="primary" />
@@ -86,17 +88,20 @@ export function AppDeployHeader({
           </Box>
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ wordBreak: "break-all" }}
-          >
+            sx={{
+              color: "text.secondary",
+              wordBreak: "break-all"
+            }}>
             {packageId}
           </Typography>
         </Box>
 
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <RocketLaunchIcon color="primary" fontSize="large" />
-          <Typography variant="h6" fontWeight="bold" color="primary">
-            Konfigurieren & Deployen
+          <Typography variant="h6" color="primary" sx={{
+            fontWeight: "bold"
+          }}>
+            Configure & deploy
           </Typography>
         </Box>
       </Box>

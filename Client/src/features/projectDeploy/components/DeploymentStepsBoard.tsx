@@ -38,7 +38,7 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import type { DeploymentStep, ProjectApp } from "../types";
@@ -216,7 +216,7 @@ export function DeploymentStepsBoard({
           {steps.length} Schritt{steps.length !== 1 ? "en" : ""})
         </Typography>
         <Button size="small" startIcon={<ArrowBackIcon />} onClick={onBackToStore}>
-          Weitere Apps wählen
+          Pick more apps
         </Button>
         <Button
           size="small"
@@ -227,7 +227,7 @@ export function DeploymentStepsBoard({
           Blueprint exportieren
         </Button>
         <Button size="small" startIcon={<AddIcon />} variant="outlined" onClick={addStep}>
-          Schritt hinzufügen
+          Add step
         </Button>
       </Box>
 
@@ -252,7 +252,12 @@ export function DeploymentStepsBoard({
                   color: "primary.contrastText",
                 }}
               >
-                <Typography variant="subtitle2" fontWeight="bold" sx={{ flex: 1 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    fontWeight: "bold",
+                    flex: 1
+                  }}>
                   Schritt {stepIndex + 1}
                   {step.apps.length > 1 && (
                     <Chip
@@ -268,7 +273,7 @@ export function DeploymentStepsBoard({
                     />
                   )}
                 </Typography>
-                <Tooltip title={steps.length <= 1 ? "Mindestens ein Schritt erforderlich" : "Schritt löschen"}>
+                <Tooltip title={steps.length <= 1 ? "At least one step is required" : "Delete step"}>
                   <span>
                     <IconButton
                       size="small"
@@ -294,9 +299,11 @@ export function DeploymentStepsBoard({
                   {step.apps.length === 0 ? (
                     <Typography
                       variant="body2"
-                      color="text.secondary"
-                      sx={{ textAlign: "center", py: 1.5 }}
-                    >
+                      sx={{
+                        color: "text.secondary",
+                        textAlign: "center",
+                        py: 1.5
+                      }}>
                       Apps hierher ziehen
                     </Typography>
                   ) : (
@@ -330,8 +337,13 @@ export function DeploymentStepsBoard({
       {totalApps === 0 && (
         <>
           <Divider sx={{ my: 2 }} />
-          <Typography variant="body2" color="text.secondary" textAlign="center">
-            Noch keine Apps ausgewählt. Gehe zurück zum Store und füge Apps hinzu.
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              textAlign: "center"
+            }}>
+            No apps picked yet. Go back to the store and add some.
           </Typography>
         </>
       )}
