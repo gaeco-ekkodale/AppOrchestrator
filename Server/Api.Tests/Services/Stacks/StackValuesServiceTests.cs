@@ -49,7 +49,7 @@ public class StackValuesServiceTests
     public async Task RecordAsync_StoresChecksumAndPackageVersion_WithTheConfiguredRetention()
     {
         _files.GetComposeChecksumAsync("/ws", Arg.Any<CancellationToken>()).Returns("abc");
-        _actor.Name.Returns("eric");
+        _actor.Name.Returns("alice");
 
         await CreateSut(retention: 7).RecordAsync(
             _stack, StackRevisionReason.Updated, new Dictionary<string, string> { ["A"] = "1" }, "2.0.0",
@@ -58,7 +58,7 @@ public class StackValuesServiceTests
         await _revisions.Received(1).AddAsync(
             Arg.Is<StackRevision>(r =>
                 r.StackId == _stack.Id && r.ComposeChecksum == "abc" && r.PackageVersion == "2.0.0" &&
-                r.Reason == StackRevisionReason.Updated && r.Values["A"] == "1" && r.CreatedBy == "eric"),
+                r.Reason == StackRevisionReason.Updated && r.Values["A"] == "1" && r.CreatedBy == "alice"),
             7,
             Arg.Any<CancellationToken>());
     }

@@ -2,14 +2,14 @@
 
 The App Orchestrator supports two types of registries:
 
-1. **App Registries**: Sources for deployable application packages (e.g., an AppRegistry instance).
+1. **App Registries**: Sources for deployable application packages (servers with the app registry API).
 2. **Container Registries**: Docker image registries for pulling private images (e.g. a private Docker Hub repository or a cloud registry).
 
 ---
 
 ## App Registries
 
-An **App Registry** is a connected AppRegistry API instance that the orchestrator can pull packages from. It is used to browse available applications in the **App Store** and to deploy Registry Stacks.
+An **App Registry** is a connected app registry server that the orchestrator can pull packages from. It is used to browse available applications in the **App Store** and to deploy Registry Stacks.
 
 ### Viewing App Registries
 
@@ -19,7 +19,7 @@ Open **App Registries** in the navigation bar.
 
 1. Open **App Registries → Add registry**.
 2. Enter a **Name** (display label).
-3. Enter the **Base URL** of the AppRegistry API (e.g., `https://registry.example.com`).
+3. Enter the **Base URL** of the app registry API (e.g., `https://registry.example.com`).
 4. Optionally enter an **API key**, if the registry requires one; it is stored encrypted.
 5. Save.
 

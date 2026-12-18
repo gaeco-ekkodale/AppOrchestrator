@@ -40,10 +40,10 @@ public class OperationPersistenceTests
     [Fact]
     public void EveryChange_IsJournaled_WithWhoStartedIt()
     {
-        var operation = _registry.Reserve(OperationKind.UpdateStack, "my-stack", "My Stack", "eric").Operation!;
+        var operation = _registry.Reserve(OperationKind.UpdateStack, "my-stack", "My Stack", "alice").Operation!;
         _registry.MarkRunning(operation.Id);
 
-        _journal.Received(1).Record(Arg.Is<OperationDTO>(o => o.State == OperationState.Queued && o.RequestedBy == "eric"), null);
+        _journal.Received(1).Record(Arg.Is<OperationDTO>(o => o.State == OperationState.Queued && o.RequestedBy == "alice"), null);
         _journal.Received(1).Record(Arg.Is<OperationDTO>(o => o.State == OperationState.Running), null);
     }
 
@@ -152,7 +152,7 @@ public class OperationPersistenceTests
     public void Mapper_RoundTripsAnOperation_AndItsTranscript()
     {
         var operation = Interrupted("my-stack");
-        operation.RequestedBy = "eric";
+        operation.RequestedBy = "alice";
         var log = new List<OperationLogLine> { new() { Index = 3, Stream = "stderr", Text = "x" } };
 
         var record = OperationRecordMapper.ToRecord(operation, log);
@@ -160,7 +160,7 @@ public class OperationPersistenceTests
 
         Assert.Equal(operation.Kind, back.Kind);
         Assert.Equal(operation.State, back.State);
-        Assert.Equal("eric", back.RequestedBy);
+        Assert.Equal("alice", back.RequestedBy);
         Assert.Equal("x", OperationRecordMapper.ReadLog(record).Single().Text);
     }
 
@@ -196,12 +196,12 @@ public class OperationPersistenceTests
         {
             HttpContext = new DefaultHttpContext
             {
-                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "eric")], "test"))
+                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test"))
             }
         };
         var actor = new CurrentActor(http);
 
-        Assert.Equal("eric", actor.Name);
+        Assert.Equal("alice", actor.Name);
 
         actor.ActAs(null);
         Assert.Null(actor.Name);

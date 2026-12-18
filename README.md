@@ -6,7 +6,7 @@
   <em>Deploys and manages the Docker Compose based application stacks, shared networks and container registries of a gaeco installation.</em>
 
   [![License](https://img.shields.io/badge/license-fair--code-blue.svg)](LICENSE.md)
-  [![Version](https://img.shields.io/github/v/release/gaeco-ekkodale/core-app-orchestrator)](../../releases)
+  [![Version](https://img.shields.io/github/v/release/gaeco-ekkodale/AppOrchestrator)](../../releases)
 
   [gaeco-ekkodale Organization](https://github.com/gaeco-ekkodale) · [All Repos](https://github.com/orgs/gaeco-ekkodale/repositories)
 </div>
@@ -53,7 +53,6 @@ authentication is off locally. Tests: `dotnet test Gaeco.AppOrchestrator.sln`; c
 | `Server/Abstractions`, `Server/Module.Mfe`, `Server/Module.Platform` | lifecycle hooks and the modules for the platform host |
 | `Client/` | the React client |
 | `_docker/` | local (`docker-compose.yml` + override) and server (`docker-compose.server.yml`) setup, Keycloak realm |
-| `build/`, `_pipeline/` | NUKE build on the shared package `Gaeco.Pipelines.Build`, Azure Pipelines |
 
 ## Documentation
 

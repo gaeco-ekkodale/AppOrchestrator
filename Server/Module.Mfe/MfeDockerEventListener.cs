@@ -33,11 +33,16 @@ namespace Gaeco.AppOrchestrator.Module.Mfe;
 /// The <c>die</c> event is used for stopped containers (not <c>stop</c>) because <c>die</c>
 /// fires only after the process has actually exited, giving an accurate running/stopped state.
 ///
-/// Startup sequence:
+/// On every connection, at startup and after each reconnect:
 /// <list type="number">
-///   <item>Find all host-labeled containers.</item>
-///   <item>For each host network call <see cref="IMfeSyncService.SyncNetworkAsync"/>.</item>
+///   <item>Connect to the event stream, from a moment before the connection.</item>
+///   <item>Find all host-labeled containers and call <see cref="IMfeSyncService.SyncNetworkAsync"/>
+///   for each host network.</item>
 /// </list>
+/// A container that changes before step 2 lists the containers is in that snapshot, one that
+/// changes afterwards arrives as event. Docker keeps only its last 256 events for a later
+/// connection, a stack starting with health checks fills them within seconds: so the full sync
+/// follows the connection, instead of the stream replaying the time the listener was not connected.
 ///
 /// When the Docker socket connection drops the listener reconnects with exponential
 /// backoff (2 s to 4 s ... capped at 60 s).
@@ -60,10 +65,14 @@ internal sealed class MfeDockerEventListener(
     private readonly ConcurrentDictionary<string, NetworkSyncGate> _syncGates =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Margin before the connection the event stream starts from, for a Docker daemon whose
+    /// clock is slightly behind this container's.
+    /// </summary>
+    private static readonly TimeSpan SinceMargin = TimeSpan.FromSeconds(5);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await StartupDiscoveryAsync(stoppingToken);
-
         var delay = TimeSpan.FromSeconds(2);
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -71,7 +80,9 @@ internal sealed class MfeDockerEventListener(
             try
             {
                 logger.LogInformation("MfeEventListener connecting to Docker event stream.");
-                await ListenAsync(stoppingToken);
+                var listening = ListenAsync(FormatSince(ToUnixNanos(connectedAt - SinceMargin)), stoppingToken);
+                await SyncAllNetworksAsync(stoppingToken);
+                await listening;
                 logger.LogWarning("Docker event stream ended. Reconnecting in {Delay}s.", delay.TotalSeconds);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -94,27 +105,27 @@ internal sealed class MfeDockerEventListener(
     }
 
     // -----------------------------------------------------------------------
-    // Startup discovery
+    // Full sync after connecting
     // -----------------------------------------------------------------------
 
-    private async Task StartupDiscoveryAsync(CancellationToken ct)
+    private async Task SyncAllNetworksAsync(CancellationToken ct)
     {
         try
         {
             var networks = await ListSyncTargetNetworksAsync(ct);
             if (networks.Count == 0)
             {
-                logger.LogDebug("Startup: no sync target networks found (registered network + host label required). MFE sync skipped.");
+                logger.LogDebug("No sync target networks found (registered network + host label required). MFE sync skipped.");
                 return;
             }
 
-            logger.LogInformation("Startup: syncing {Count} registered host network(s).", networks.Count);
+            logger.LogInformation("Syncing {Count} registered host network(s).", networks.Count);
             foreach (var networkName in networks)
                 await SyncNetworkCoalescedAsync(networkName, ct);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "MfeEventListener startup discovery failed - continuing.");
+            logger.LogWarning(ex, "MFE sync of all networks failed - continuing.");
         }
     }
 
@@ -122,11 +133,12 @@ internal sealed class MfeDockerEventListener(
     // Event stream
     // -----------------------------------------------------------------------
 
-    private async Task ListenAsync(CancellationToken ct)
+    private async Task ListenAsync(string since, CancellationToken ct)
     {
         await dockerClient.System.MonitorEventsAsync(
             new ContainerEventsParameters
             {
+                Since = since,
                 Filters = new Dictionary<string, IDictionary<string, bool>>
                 {
                     ["type"] = new Dictionary<string, bool> { ["container"] = true },
@@ -223,6 +235,13 @@ internal sealed class MfeDockerEventListener(
             }
         });
     }
+
+    /// <summary>The <c>since</c> of the Docker events API: Unix seconds with nine decimals.</summary>
+    internal static string FormatSince(long unixNanos) =>
+        FormattableString.Invariant($"{unixNanos / 1_000_000_000}.{unixNanos % 1_000_000_000:D9}");
+
+    internal static long ToUnixNanos(DateTimeOffset time) =>
+        (time.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) * 100;
 
     // -----------------------------------------------------------------------
     // Sync scheduling
